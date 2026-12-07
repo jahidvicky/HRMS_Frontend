@@ -5,6 +5,7 @@ import DashboardLayout from "../../components/layout/DashboardLayout";
 import API from "../../services/api";
 import Swal from "sweetalert2";
 import ReactQuill from "react-quill-new";
+import { sanitizePolicyHtml } from "../../utils/policyHtml";
 import "react-quill-new/dist/quill.snow.css";
 
 // ─── Sub-component: Response Stats Bar ───────────────────────
@@ -208,7 +209,7 @@ const ResponsesDrawer = ({ policyId, policyTitle, onClose }) => {
                                         fontSize: "0.78rem", color: "var(--text-1)",
                                         maxHeight: 100, overflowY: "auto",
                                     }}
-                                    dangerouslySetInnerHTML={{ __html: r.policyContent }}
+                                    dangerouslySetInnerHTML={{ __html: sanitizePolicyHtml(r.policyContent) }}
                                 />
                             )}
                             <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}>
@@ -401,7 +402,7 @@ const PolicyManagement = () => {
                                                     maxHeight: 70, overflow: "hidden", padding: 10, minHeight: "unset",
                                                     pointerEvents: "none",
                                                 }}
-                                                dangerouslySetInnerHTML={{ __html: policy.content }}
+                                                dangerouslySetInnerHTML={{ __html: sanitizePolicyHtml(policy.content) }}
                                             />
                                         )}
                                         {policy.stats && <StatsBar stats={policy.stats} />}

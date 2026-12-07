@@ -3,6 +3,7 @@ import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
+import EmployeeAvatar from "../../components/common/EmployeeAvatar";
 import {
     FaUsers,
     FaCheckCircle,
@@ -14,6 +15,7 @@ import {
 
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+
 
 /* ─────────────────────────────────────────────
    Stat Cards
@@ -59,19 +61,34 @@ const Badge = ({ label, color }) => (
 /* ─────────────────────────────────────────────
    Leave Request Row
 ───────────────────────────────────────────── */
-const LeaveRow = ({ name, type, dates, status, onApprove, onReject }) => {
+const LeaveRow = ({
+    name,
+    avatar,
+    type,
+    dates,
+    status,
+    onApprove,
+    onReject
+}) => {
     const statusColor =
         status === "pending" ? "warn" : status === "approved" ? "success" : "danger";
     return (
         <div className="list-row">
-            <div className="avatar av-purple">
-                {(name || "")
-                    .split(" ")
-                    .map((n) => n[0])
-                    .join("")
-                    .slice(0, 2)
-                    .toUpperCase() || "?"}
-            </div>
+            <EmployeeAvatar
+                avatar={avatar}
+                name={name}
+                size={36}
+                fallback={
+                    <div className="avatar av-purple">
+                        {(name || "")
+                            .split(" ")
+                            .map((n) => n[0])
+                            .join("")
+                            .slice(0, 2)
+                            .toUpperCase() || "?"}
+                    </div>
+                }
+            />
             <div className="row-info">
                 <p className="row-name">{name}</p>
                 <p className="row-sub">
@@ -104,7 +121,13 @@ const LeaveRow = ({ name, type, dates, status, onApprove, onReject }) => {
 /* ─────────────────────────────────────────────
    Attendance Row
 ───────────────────────────────────────────── */
-const AttendanceRow = ({ name, status, checkIn, checkOut }) => {
+const AttendanceRow = ({
+    name,
+    avatar,
+    status,
+    checkIn,
+    checkOut
+}) => {
     const dotColor = {
         present: "#22c55e",
         absent: "#ef4444",
@@ -129,6 +152,13 @@ const AttendanceRow = ({ name, status, checkIn, checkOut }) => {
                 className="att-dot"
                 style={{ background: dotColor[status] || "#9ca3af" }}
             />
+
+            <EmployeeAvatar
+                avatar={avatar}
+                name={name}
+                size={32}
+            />
+
             <div className="row-info">
                 <p className="row-name">{name}</p>
             </div>
@@ -148,16 +178,28 @@ const AttendanceRow = ({ name, status, checkIn, checkOut }) => {
 /* ─────────────────────────────────────────────
    Employee Row
 ───────────────────────────────────────────── */
-const EmployeeRow = ({ name, department, status }) => (
+const EmployeeRow = ({
+    name,
+    avatar,
+    department,
+    status
+}) => (
     <div className="list-row">
-        <div className="avatar av-blue">
-            {name
-                ?.split(" ")
-                .map((n) => n[0])
-                .join("")
-                .slice(0, 2)
-                .toUpperCase()}
-        </div>
+        <EmployeeAvatar
+            avatar={avatar}
+            name={name}
+            size={36}
+            fallback={
+                <div className="avatar av-blue">
+                    {name
+                        ?.split(" ")
+                        .map((n) => n[0])
+                        .join("")
+                        .slice(0, 2)
+                        .toUpperCase()}
+                </div>
+            }
+        />
         <div className="row-info">
             <p className="row-name">{name}</p>
             <p className="row-sub">{department || "—"}</p>
@@ -186,6 +228,34 @@ const SuperAdminDashboard = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [mounted, setMounted] = useState(false);
+
+    const getEmployeeAvatar = (record) => {
+        if (!record) return null;
+
+        const employee = record.user || record.employee;
+
+        const employeeId =
+            employee?._id ||
+            employee?.id ||
+            (typeof employee === "string" ? employee : null) ||
+            record.userId ||
+            record.employeeId;
+
+        const matchedEmployee = employeeId
+            ? employees.find(
+                (emp) =>
+                    String(emp._id) === String(employeeId) ||
+                    String(emp.employeeId) === String(employeeId)
+            )
+            : null;
+
+        return (
+            employee?.avatar ||
+            record.avatar ||
+            matchedEmployee?.avatar ||
+            null
+        );
+    };
 
     useEffect(() => {
         const t = setTimeout(() => setMounted(true), 50);
@@ -918,6 +988,7 @@ const SuperAdminDashboard = () => {
                                 .map((req) => (
                                     <LeaveRow
                                         key={req._id}
+                                        avatar={getEmployeeAvatar(req)}
                                         name={
                                             req.user?.name ||
                                             req.employee?.fullName ||
@@ -994,6 +1065,7 @@ const SuperAdminDashboard = () => {
                             teamAttendance.slice(0, 5).map((a, i) => (
                                 <AttendanceRow
                                     key={a._id || i}
+                                    avatar={getEmployeeAvatar(a)}
                                     name={
                                         a.user?.name ||
                                         a.employee?.fullName ||
@@ -1081,6 +1153,7 @@ const SuperAdminDashboard = () => {
                             employees.slice(0, 5).map((emp, i) => (
                                 <EmployeeRow
                                     key={emp._id || i}
+                                    avatar={emp.avatar}
                                     name={
                                         emp.fullName || emp.name || "Employee"
                                     }

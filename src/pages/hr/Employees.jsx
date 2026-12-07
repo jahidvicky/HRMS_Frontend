@@ -4,6 +4,7 @@ import DashboardLayout from "../../components/layout/DashboardLayout";
 import { AuthContext } from "../../context/AuthContext";
 import StopwatchLoader from "../../components/common/StopwatchLoader";
 import Swal from "sweetalert2";
+import EmployeeAvatar from "../../components/common/EmployeeAvatar";
 
 import { formatRole } from "../../utils/roleFormatter";
 
@@ -20,7 +21,7 @@ const getDaysInMonth = (year, month) => {
 };
 
 const toUrl = (path) =>
-    !path ? "" : path.startsWith("http") ? path : `${BASE_URL}/${path.replace(/^\//, "")}`;
+    !path ? "" : path.startsWith("http") ? path : `${BASE_URL}${path.startsWith("/api/") ? path : `/${path.replace(/^\//, "")}`}`;
 
 const getRoleLabel = (role) => formatRole(role);
 
@@ -1176,14 +1177,22 @@ const TLEmployeeCard = ({ employee }) => (
         onMouseEnter={e => e.currentTarget.style.boxShadow = "0 2px 8px rgba(0,0,0,.08)"}
         onMouseLeave={e => e.currentTarget.style.boxShadow = "none"}
     >
-        <div style={{
-            width: 42, height: 42, borderRadius: "50%",
-            background: "linear-gradient(135deg, #667eea, #764ba2)",
-            color: "white", display: "flex", alignItems: "center",
-            justifyContent: "center", fontWeight: 700, fontSize: ".85rem", flexShrink: 0,
-        }}>
-            {initials(employee.name)}
-        </div>
+        <EmployeeAvatar
+            avatar={employee.avatar}
+            name={employee.name}
+            size={42}
+            fallback={
+                <div style={{
+                    width: 42, height: 42, borderRadius: "50%",
+                    background: "linear-gradient(135deg, #667eea, #764ba2)",
+                    color: "white", display: "flex", alignItems: "center",
+                    justifyContent: "center", fontWeight: 700,
+                    fontSize: ".85rem", flexShrink: 0,
+                }}>
+                    {initials(employee.name)}
+                </div>
+            }
+        />
         <div style={{ flex: 1, minWidth: 120 }}>
             <p style={{ fontWeight: 700, color: "var(--text-1)", lineHeight: 1.3, marginBottom: ".15rem" }}>{employee.name}</p>
             <p style={{ fontSize: ".75rem", color: "var(--text-1)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 500 }}>
@@ -1828,6 +1837,7 @@ const ShiftTab = ({ employeeId }) => {
 const Employees = () => {
     const [employees, setEmployees] = useState([]);
     const [search, setSearch] = useState("");
+    const [statusFilter, setStatusFilter] = useState("active");
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [actionLoading, setActionLoading] = useState(false);
@@ -2001,11 +2011,43 @@ const Employees = () => {
         e => !tlEmployees.some(te => te._id === e._id)
     );
 
-    const filtered = employees.filter(e =>
-        e.name?.toLowerCase().includes(search.toLowerCase()) ||
-        e.email?.toLowerCase().includes(search.toLowerCase()) ||
-        e.employeeId?.toLowerCase().includes(search.toLowerCase())
-    );
+    const statusFilters = [
+        {
+            value: "all",
+            label: "All",
+            count: employees.length
+        },
+        {
+            value: "active",
+            label: "Active",
+            count: employees.filter(e => e.status === "active").length
+        },
+        {
+            value: "inactive",
+            label: "Inactive",
+            count: employees.filter(e => e.status === "inactive").length
+        },
+        {
+            value: "terminated",
+            label: "Terminated",
+            count: employees.filter(e => e.status === "terminated").length
+        }
+    ];
+
+    const filtered = employees.filter(e => {
+        const searchTerm = search.trim().toLowerCase();
+
+        const matchesSearch =
+            e.name?.toLowerCase().includes(searchTerm) ||
+            e.email?.toLowerCase().includes(searchTerm) ||
+            e.employeeId?.toLowerCase().includes(searchTerm);
+
+        const matchesStatus =
+            statusFilter === "all" ||
+            e.status === statusFilter;
+
+        return matchesSearch && matchesStatus;
+    });
 
 
     const handleChange = (e) => {
@@ -2565,13 +2607,117 @@ const Employees = () => {
                     margin-bottom: 1.25rem;
                     flex-wrap: wrap;
                 }
-                .emp-toolbar-right {
-                    display: flex;
-                    align-items: center;
-                    gap: .65rem;
-                    flex-shrink: 0;
-                    flex-wrap: wrap;
-                }
+               .emp-toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+}
+
+/* Employee Status Filters */
+
+.emp-status-filters {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+.emp-status-filter {
+    --filter-color: var(--brand);
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+
+    padding: 7px 9px;
+    min-height: 34px;
+
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+
+    color: var(--text-2);
+    font-size: .72rem;
+    font-weight: 600;
+    font-family: inherit;
+
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all .18s ease;
+}
+
+.emp-status-filter.all {
+    --filter-color: var(--brand);
+}
+
+.emp-status-filter.active {
+    --filter-color: #16a34a;
+}
+
+.emp-status-filter.inactive {
+    --filter-color: #d97706;
+}
+
+.emp-status-filter.terminated {
+    --filter-color: #dc2626;
+}
+
+.emp-status-filter:hover {
+    border-color: var(--filter-color);
+    color: var(--filter-color);
+    transform: translateY(-1px);
+}
+
+.emp-status-filter.selected {
+    background: var(--filter-color);
+    border-color: var(--filter-color);
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .10);
+}
+
+.emp-status-filter:focus-visible {
+    outline: 2px solid var(--filter-color);
+    outline-offset: 2px;
+}
+
+.emp-filter-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--filter-color);
+    flex-shrink: 0;
+}
+
+.emp-status-filter.selected .emp-filter-dot {
+    background: #ffffff;
+}
+
+.emp-filter-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+
+    border-radius: 5px;
+    background: var(--surface-2);
+
+    color: var(--filter-color);
+    font-size: .65rem;
+    font-weight: 700;
+}
+
+.emp-status-filter.selected .emp-filter-count {
+    background: rgba(255, 255, 255, .22);
+    color: #ffffff;
+}
                 .emp-search { flex: 1; min-width: 180px; max-width: 350px; }
                 .emp-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 
@@ -2731,8 +2877,29 @@ const Employees = () => {
                 }
 
                 /* ── Responsive ── */
-                @media (max-width: 768px) {
-                    .emp-toolbar { flex-direction: column; align-items: stretch; }
+               @media (max-width: 768px) {
+    .emp-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .emp-status-filters {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        width: 100%;
+        gap: 6px;
+    }
+
+    .emp-status-filter {
+        width: 100%;
+        padding: 8px 5px;
+    }
+
+    .emp-toolbar > div:first-child {
+        max-width: 100% !important;
+        width: 100%;
+        min-width: 0 !important;
+    }
                     .emp-search { max-width: 100%; min-width: 0; width: 100%; }
                     .emp-toolbar-right { justify-content: space-between; width: 100%; }
                     .emp-col-hide { display: none; }
@@ -2752,6 +2919,9 @@ const Employees = () => {
                     .emp-table { min-width: 400px; }
                     .emp-table th, .emp-table td { padding: .65rem .75rem; }
                     .salary-total-value { font-size: 1.5rem; }
+                    .emp-status-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
                 }
                 @media (max-width: 360px) {
                     .emp-table { min-width: 340px; }
@@ -2887,6 +3057,31 @@ const Employees = () => {
                                 </button>
                             )}
                         </div>
+                        <div
+                            className="emp-status-filters"
+                            role="group"
+                            aria-label="Filter employees by status"
+                        >
+                            {statusFilters.map(filter => (
+                                <button
+                                    key={filter.value}
+                                    type="button"
+                                    className={`emp-status-filter ${filter.value} ${statusFilter === filter.value ? "selected" : ""
+                                        }`}
+                                    onClick={() => setStatusFilter(filter.value)}
+                                    aria-pressed={statusFilter === filter.value}
+                                >
+                                    <span className="emp-filter-dot" />
+
+                                    <span>{filter.label}</span>
+
+                                    <span className="emp-filter-count">
+                                        {filter.count}
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+
                         <div className="emp-toolbar-right">
                             <span className="emp-count-badge" style={{ whiteSpace: "nowrap", display: "inline-flex", alignItems: "center" }}>
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ marginRight: 4, flexShrink: 0 }}>
@@ -2946,20 +3141,47 @@ const Employees = () => {
                             </p>
                             <p style={{ fontSize: ".85rem", color: "var(--text-2)", fontWeight: 500, maxWidth: 280, margin: "0 auto" }}>
                                 {search
-                                    ? <>No results for <strong style={{ color: "var(--text-1)" }}>"{search}"</strong> — try a different term</>
-                                    : isTL
-                                        ? "No team members are currently assigned to you"
-                                        : "Get started by adding your first employee"
+                                    ? <>
+                                        No results for{" "}
+                                        <strong style={{ color: "var(--text-1)" }}>
+                                            "{search}"
+                                        </strong>
+                                        {statusFilter !== "all"
+                                            ? ` under ${statusFilter} status.`
+                                            : ". Try a different search term."}
+                                    </>
+                                    : statusFilter !== "all"
+                                        ? `No ${statusFilter} ${isTL ? "team members" : "employees"} found.`
+                                        : isTL
+                                            ? "No team members are currently assigned to you"
+                                            : "Get started by adding your first employee"
                                 }
                             </p>
-                            {!search && !isTL && canManageUsers && (
-                                <button className="btn btn-primary" onClick={openAdd} style={{ marginTop: "1.25rem", gap: "6px" }}>
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                                        <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="16" /><line x1="8" y1="12" x2="16" y2="12" />
-                                    </svg>
-                                    Add First Employee
+                            {(search || statusFilter !== "all") && (
+                                <button
+                                    type="button"
+                                    className="btn btn-ghost"
+                                    style={{ marginTop: "1.25rem" }}
+                                    onClick={() => {
+                                        setSearch("");
+                                        setStatusFilter("all");
+                                    }}
+                                >
+                                    Clear Filters
                                 </button>
                             )}
+
+                            {!search &&
+                                statusFilter === "all" &&
+                                !isTL &&
+                                canManageUsers && (
+                                    <button className="btn btn-primary" onClick={openAdd} style={{ marginTop: "1.25rem", gap: "6px" }}>
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                            <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="16" /><line x1="8" y1="12" x2="16" y2="12" />
+                                        </svg>
+                                        Add First Employee
+                                    </button>
+                                )}
                         </div>
                     )}
 
@@ -2989,14 +3211,22 @@ const Employees = () => {
                                         <tr key={e._id}>
                                             <td>
                                                 <div style={{ display: "flex", alignItems: "center", gap: ".75rem" }}>
-                                                    <div style={{
-                                                        width: 40, height: 40, borderRadius: "50%",
-                                                        background: "linear-gradient(135deg, #667eea, #764ba2)",
-                                                        color: "white", display: "flex", alignItems: "center",
-                                                        justifyContent: "center", fontWeight: 700, fontSize: ".85rem", flexShrink: 0
-                                                    }}>
-                                                        {initials(e.name)}
-                                                    </div>
+                                                    <EmployeeAvatar
+                                                        avatar={e.avatar}
+                                                        name={e.name}
+                                                        size={40}
+                                                        fallback={
+                                                            <div style={{
+                                                                width: 40, height: 40, borderRadius: "50%",
+                                                                background: "linear-gradient(135deg, #667eea, #764ba2)",
+                                                                color: "white", display: "flex", alignItems: "center",
+                                                                justifyContent: "center", fontWeight: 700,
+                                                                fontSize: ".85rem", flexShrink: 0
+                                                            }}>
+                                                                {initials(e.name)}
+                                                            </div>
+                                                        }
+                                                    />
                                                     <div>
                                                         <p style={{ fontWeight: 700, color: "var(--text-1)", lineHeight: 1.3 }}>{e.name}</p>
                                                         <p className="emp-col-hide" style={{ fontSize: ".75rem", color: "var(--text-1)", fontWeight: 500 }}>
@@ -3482,14 +3712,22 @@ const Employees = () => {
                                                         padding: ".45rem .7rem", borderRadius: "6px",
                                                         background: "rgba(34,197,94,.12)", border: "1px solid rgba(34,197,94,.35)",
                                                     }}>
-                                                        <div style={{
-                                                            width: 28, height: 28, borderRadius: "50%",
-                                                            background: "linear-gradient(135deg, #667eea, #764ba2)",
-                                                            color: "white", display: "flex", alignItems: "center",
-                                                            justifyContent: "center", fontWeight: 700, fontSize: ".68rem", flexShrink: 0,
-                                                        }}>
-                                                            {initials(emp.name)}
-                                                        </div>
+                                                        <EmployeeAvatar
+                                                            avatar={emp.avatar}
+                                                            name={emp.name}
+                                                            size={28}
+                                                            fallback={
+                                                                <div style={{
+                                                                    width: 28, height: 28, borderRadius: "50%",
+                                                                    background: "linear-gradient(135deg, #667eea, #764ba2)",
+                                                                    color: "white", display: "flex", alignItems: "center",
+                                                                    justifyContent: "center", fontWeight: 700,
+                                                                    fontSize: ".68rem", flexShrink: 0,
+                                                                }}>
+                                                                    {initials(emp.name)}
+                                                                </div>
+                                                            }
+                                                        />
                                                         <div style={{ flex: 1, minWidth: 0 }}>
                                                             <p style={{ fontWeight: 700, fontSize: ".8rem", color: "var(--text-1)", lineHeight: 1.3 }}>{emp.name}</p>
                                                             <p style={{ fontSize: ".7rem", color: "var(--text-1)", fontWeight: 500 }}>
@@ -3551,14 +3789,22 @@ const Employees = () => {
                                                             onChange={() => toggleEmployeeSelect(emp._id)}
                                                             style={{ accentColor: "var(--primary)", width: 15, height: 15 }}
                                                         />
-                                                        <div style={{
-                                                            width: 30, height: 30, borderRadius: "50%",
-                                                            background: "linear-gradient(135deg, #667eea, #764ba2)",
-                                                            color: "white", display: "flex", alignItems: "center",
-                                                            justifyContent: "center", fontWeight: 700, fontSize: ".72rem", flexShrink: 0,
-                                                        }}>
-                                                            {initials(emp.name)}
-                                                        </div>
+                                                        <EmployeeAvatar
+                                                            avatar={emp.avatar}
+                                                            name={emp.name}
+                                                            size={30}
+                                                            fallback={
+                                                                <div style={{
+                                                                    width: 30, height: 30, borderRadius: "50%",
+                                                                    background: "linear-gradient(135deg, #667eea, #764ba2)",
+                                                                    color: "white", display: "flex", alignItems: "center",
+                                                                    justifyContent: "center", fontWeight: 700,
+                                                                    fontSize: ".72rem", flexShrink: 0,
+                                                                }}>
+                                                                    {initials(emp.name)}
+                                                                </div>
+                                                            }
+                                                        />
                                                         <div style={{ flex: 1, minWidth: 0 }}>
                                                             <p style={{ fontWeight: 700, fontSize: ".82rem", color: "var(--text-1)", lineHeight: 1.3 }}>{emp.name}</p>
                                                             <p style={{ fontSize: ".72rem", color: "var(--text-1)", fontWeight: 500 }}>

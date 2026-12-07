@@ -50,6 +50,26 @@ const statusBadge = (s) => {
     );
 };
 
+
+const getISTDateString = (daysAgo = 0) => {
+    const todayIST = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).formatToParts(new Date());
+
+    const year = todayIST.find(p => p.type === "year").value;
+    const month = todayIST.find(p => p.type === "month").value;
+    const day = todayIST.find(p => p.type === "day").value;
+
+    const date = new Date(`${year}-${month}-${day}T00:00:00Z`);
+
+    date.setUTCDate(date.getUTCDate() - daysAgo);
+
+    return date.toISOString().split("T")[0];
+};
+
 /* ─── Component ─────────────────────────────────────────────────── */
 const Leave = () => {
     const [leaves, setLeaves] = useState([]);
@@ -582,8 +602,8 @@ const Leave = () => {
 
                         {/* Date pickers — hidden for short leave (auto-set to today) */}
                         {form.type !== "short-leave" && (() => {
-                            const todayStr = new Date().toISOString().split("T")[0];
-                            const minToDate = form.fromDate || todayStr;
+                            const minAllowedDate = getISTDateString(10);
+                            const minToDate = form.fromDate || minAllowedDate;
                             return (
                                 <div className="lv-date-row">
                                     <div className="form-group" style={{ margin: 0 }}>
@@ -595,7 +615,7 @@ const Leave = () => {
                                             type="date"
                                             className="input"
                                             value={form.fromDate}
-                                            min={todayStr}
+                                            min={minAllowedDate}
                                             onChange={e => {
                                                 const newFrom = e.target.value;
                                                 setForm(prev => ({

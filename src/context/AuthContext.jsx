@@ -20,53 +20,11 @@ export const AuthProvider = ({ children }) => {
     };
 
     // ─────────────────────────────────────────────
-    //  GET LOCAL AGENT SECRET
-    // ─────────────────────────────────────────────
-    const getAgentSecret = async () => {
-
-        try {
-
-            const ctrl = new AbortController();
-
-            const timeout = setTimeout(() => {
-                ctrl.abort();
-            }, 2000);
-
-            const res = await fetch(
-                "http://127.0.0.1:57373/agent-secret",
-                {
-                    method: "GET",
-                    signal: ctrl.signal,
-                }
-            );
-
-            clearTimeout(timeout);
-
-            if (!res.ok) {
-                return null;
-            }
-
-            const data = await res.json();
-
-            return data.secret || null;
-
-        } catch (e) {
-            return null;
-        }
-    };
-
-    // ─────────────────────────────────────────────
     //  SEND TOKEN TO LOCAL AGENT SERVER
     // ─────────────────────────────────────────────
     const sendTokenToAgentServer = async (token) => {
 
         try {
-
-            const secret = await getAgentSecret();
-
-            if (!secret) {
-                return;
-            }
 
             const ctrl = new AbortController();
 
@@ -78,7 +36,7 @@ export const AuthProvider = ({ children }) => {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
-                    "x-agent-secret": secret,
+                    "x-hrms-agent-request": "1",
                 },
                 body: JSON.stringify({ token }),
                 signal: ctrl.signal,
@@ -164,12 +122,6 @@ export const AuthProvider = ({ children }) => {
 
         try {
 
-            const secret = await getAgentSecret();
-
-            if (!secret) {
-                return;
-            }
-
             const ctrl = new AbortController();
 
             const timeout = setTimeout(() => {
@@ -182,7 +134,7 @@ export const AuthProvider = ({ children }) => {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
-                        "x-agent-secret": secret,
+                        "x-hrms-agent-request": "1",
                     },
                     signal: ctrl.signal,
                 }

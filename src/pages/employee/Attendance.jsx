@@ -611,7 +611,7 @@ const Attendance = () => {
 
             const c = new AbortController();
             const timer = setTimeout(() => c.abort(), 1500);
-            const r = await fetch(`${agentBase}/get-device-info`, { signal: c.signal });
+            const r = await fetch(`${agentBase}/get-device-info`, { headers: { "x-hrms-agent-request": "1" }, signal: c.signal });
             clearTimeout(timer);
             if (r.ok) return await r.json();
         } catch (e) {

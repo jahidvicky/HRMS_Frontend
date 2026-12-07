@@ -734,7 +734,7 @@ const css = `
 /* ─── Helpers ────────────────────────────────────────────────────────────── */
 
 const toUrl = (path) =>
-    !path ? "" : path.startsWith("http") ? path : `${BASE_URL}/${path.replace(/^\//, "")}`;
+    !path ? "" : path.startsWith("http") ? path : `${BASE_URL}${path.startsWith("/api/") ? path : `/${path.replace(/^\//, "")}`}`;
 
 const initials = (name = "") =>
     name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);

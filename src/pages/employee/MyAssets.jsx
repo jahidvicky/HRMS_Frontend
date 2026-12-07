@@ -313,7 +313,7 @@ const COND = {
 };
 
 const toUrl = (path) =>
-    !path ? "" : path.startsWith("http") ? path : `${BASE_URL}/${path.replace(/^\//, "")}`;
+    !path ? "" : path.startsWith("http") ? path : `${BASE_URL}${path.startsWith("/api/") ? path : `/${path.replace(/^\//, "")}`}`;
 
 /* ─── SVG Icons ──────────────────────────────────────────────────────────── */
 const Icons = {

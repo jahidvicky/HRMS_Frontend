@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useContext } from "react";
+import { AuthContext } from "../../context/AuthContext";
+import EmployeeAvatar from "../../components/common/EmployeeAvatar";
 import {
     FaCalendarCheck,
     FaUmbrellaBeach,
@@ -122,6 +124,8 @@ const css = `
 `;
 
 const EmployeeDashboard = () => {
+    const { user } = useContext(AuthContext);
+
     const [stats, setStats] = useState({
         attendancePercentage: 0,
         presentDays: 0,
@@ -300,10 +304,26 @@ const EmployeeDashboard = () => {
                 <div className="emp-root">
                     <div className="emp-hero">
 
-                        <h2 style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                            {greeting.icon}
-                            {greeting.text}, {stats.employee?.name}
+                        <h2
+                            style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "12px",
+                                flexWrap: "wrap"
+                            }}
+                        >
+                            <EmployeeAvatar
+                                avatar={user?.avatar}
+                                name={user?.name || stats.employee?.name}
+                                size={48}
+                                fallback={greeting.icon}
+                            />
+
+                            <span>
+                                {greeting.text}, {stats.employee?.name || user?.name}
+                            </span>
                         </h2>
+
                         <p>Welcome back. Here's your work summary for today.</p>
 
                         <div className="emp-hero-grid">

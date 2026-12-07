@@ -632,7 +632,7 @@ const initials = (name = "") =>
     name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
 
 const toUrl = (path) =>
-    !path ? "" : path.startsWith("http") ? path : `${BASE_URL}/${path.replace(/^\//, "")}`;
+    !path ? "" : path.startsWith("http") ? path : `${BASE_URL}${path.startsWith("/api/") ? path : `/${path.replace(/^\//, "")}`}`;
 
 const timeAgo = (date) => {
     const diff = (Date.now() - new Date(date)) / 1000;

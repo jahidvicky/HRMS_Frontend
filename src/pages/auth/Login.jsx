@@ -1,7 +1,22 @@
 import { useState, useContext } from "react";
 import API from "../../services/api";
 import { AuthContext } from "../../context/AuthContext";
-import { useNavigate } from "react-router-dom";
+import {
+    useNavigate,
+    Link
+} from "react-router-dom";
+
+import {
+    Mail,
+    LockKeyhole,
+    Eye,
+    EyeOff,
+    ShieldCheck,
+    AlertCircle,
+    LoaderCircle,
+} from "lucide-react";
+
+import "./Auth.css";
 import logo from "/logo4.png";
 
 const EyeIcon = ({ open }) =>
@@ -25,118 +40,284 @@ const Login = () => {
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
+    const [attemptInfo, setAttemptInfo] = useState(null);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+
+        if (loading) return;
+
         setError("");
         setLoading(true);
+
         try {
-            const res = await API.post("/auth/login", form);
+            const res = await API.post(
+                "/auth/login",
+                {
+                    email: form.email.trim().toLowerCase(),
+                    password: form.password,
+                }
+            );
+
             login(res.data);
 
+            setAttemptInfo(null);
+
             const role = res.data.user.role;
-            if (role === "hr") navigate("/hr");
-            else if (role === "tl") navigate("/tl");
-            else if (role === "manager") navigate("/manager");
-            else if (role === "superadmin") navigate("/superadmin");
-            else navigate("/employee");
+
+            const destinations = {
+                hr: "/hr",
+                tl: "/tl",
+                manager: "/manager",
+                superadmin: "/superadmin",
+                employee: "/employee",
+            };
+
+            navigate(
+                destinations[role] || "/employee",
+                {
+                    replace: true,
+                }
+            );
 
         } catch (err) {
-            setError(err.response?.data?.message || "Invalid credentials");
+            const data = err.response?.data;
+
+            setError(
+                typeof data === "string"
+                    ? data
+                    : data?.message ||
+                    "Unable to sign in."
+            );
+
+            if (
+                typeof data?.attemptsRemaining === "number"
+            ) {
+                setAttemptInfo({
+                    used: data.attemptsUsed,
+                    remaining: data.attemptsRemaining,
+                    resetAt: data.resetAt,
+                });
+            }
+
         } finally {
             setLoading(false);
         }
     };
 
     return (
-        <div className="login-page">
-            <style>
-                {`/* ── Spinner ── */
-                .spinner {
-                    width: 14px; height: 14px;
-                    border: 2px solid rgba(255,255,255,0.3);
-                    border-top-color: white;
-                    border-radius: 50%;
-                    display: inline-block;
-                    animation: spin 0.6s linear infinite;
-                    margin-right: 6px;
-                }`}
-            </style>
-            <div className="login-card">
+        <main className="secure-auth-page">
+
+            <div className="secure-auth-card">
+
                 <img
                     src={logo}
-                    alt="HR Logo"
-                    className="login-logo"
-                    style={{ width: "70px", height: "70px", objectFit: "cover" }}
+                    alt="World WebLogic"
+                    className="secure-auth-logo"
                 />
-                <h1 style={{ textAlign: "center", fontSize: "1.2rem", fontWeight: 600, marginBottom: ".25rem" }}>
-                    Welcome back
-                </h1>
-                <p style={{ textAlign: "center", color: "var(--text-3)", fontSize: ".85rem", marginBottom: "1.75rem" }}>
-                    Sign in to your HRMS account
-                </p>
+
+                <div className="secure-auth-heading">
+
+                    <h1>Welcome back</h1>
+
+                    <p>
+                        Sign in securely to your HRMS workspace.
+                    </p>
+
+                </div>
 
                 <form onSubmit={handleSubmit}>
-                    <div className="form-group">
-                        <label className="form-label">Email address</label>
+
+                    <label
+                        htmlFor="login-email"
+                        className="secure-label"
+                    >
+                        Work email address
+                    </label>
+
+                    <div className="secure-input-wrap">
+
+                        <Mail size={18} />
+
                         <input
+                            id="login-email"
                             type="email"
-                            className="input"
-                            placeholder="you@company.com"
                             value={form.email}
-                            onChange={e => setForm({ ...form, email: e.target.value })}
+                            placeholder="you@company.com"
+                            autoComplete="username"
                             required
+                            onChange={(e) => {
+                                setForm(prev => ({
+                                    ...prev,
+                                    email: e.target.value,
+                                }));
+
+                                setAttemptInfo(null);
+                                setError("");
+                            }}
                         />
+
                     </div>
 
-                    <div className="form-group">
-                        <label className="form-label">Password</label>
-                        <div style={{ position: "relative" }}>
-                            <input
-                                type={showPassword ? "text" : "password"}
-                                className="input"
-                                placeholder="••••••••"
-                                value={form.password}
-                                onChange={e => setForm({ ...form, password: e.target.value })}
-                                style={{ paddingRight: "2.5rem" }}
-                                required
-                            />
-                            <button
-                                type="button"
-                                onClick={() => setShowPassword(v => !v)}
-                                style={{
-                                    position: "absolute",
-                                    right: ".75rem",
-                                    top: "50%",
-                                    transform: "translateY(-50%)",
-                                    background: "none",
-                                    border: "none",
-                                    cursor: "pointer",
-                                    color: "var(--text-3)",
-                                    display: "flex",
-                                    alignItems: "center",
-                                    padding: 0,
-                                    lineHeight: 1,
-                                }}
-                                aria-label={showPassword ? "Hide password" : "Show password"}
-                            >
-                                <EyeIcon open={showPassword} />
-                            </button>
-                        </div>
+                    <label
+                        htmlFor="login-password"
+                        className="secure-label"
+                    >
+                        Password
+                    </label>
+
+                    <div className="secure-input-wrap">
+
+                        <LockKeyhole size={18} />
+
+                        <input
+                            id="login-password"
+                            type={
+                                showPassword
+                                    ? "text"
+                                    : "password"
+                            }
+                            value={form.password}
+                            placeholder="Enter your password"
+                            autoComplete="current-password"
+                            required
+                            onChange={(e) =>
+                                setForm(prev => ({
+                                    ...prev,
+                                    password: e.target.value,
+                                }))
+                            }
+                        />
+
+                        <button
+                            type="button"
+                            className="secure-eye"
+                            aria-label={
+                                showPassword
+                                    ? "Hide password"
+                                    : "Show password"
+                            }
+                            onClick={() =>
+                                setShowPassword(v => !v)
+                            }
+                        >
+
+                            {showPassword
+                                ? <EyeOff size={18} />
+                                : <Eye size={18} />}
+
+                        </button>
+
                     </div>
 
-                    {error && (
-                        <div style={{ background: "var(--danger-bg)", color: "var(--danger)", borderRadius: "var(--radius-sm)", padding: ".6rem .85rem", fontSize: ".85rem", marginBottom: ".75rem", border: "1px solid #fecaca" }}>
-                            {error}
+                    {attemptInfo && (
+                        <div
+                            className="secure-attempt-box"
+                            aria-live="polite"
+                        >
+
+                            <strong>
+                                Login security
+                            </strong>
+
+                            <div className="secure-attempt-bars">
+
+                                {Array.from(
+                                    { length: 5 },
+                                    (_, index) => (
+                                        <span
+                                            key={index}
+                                            className={
+                                                index < attemptInfo.used
+                                                    ? "used"
+                                                    : ""
+                                            }
+                                        />
+                                    )
+                                )}
+
+                            </div>
+
+                            <p>
+                                {attemptInfo.remaining} of 5
+                                attempts remaining
+                            </p>
+
+                            {attemptInfo.remaining === 0 && (
+                                <small>
+
+                                    Try again after{" "}
+
+                                    {new Date(
+                                        attemptInfo.resetAt
+                                    ).toLocaleString("en-IN", {
+                                        timeZone: "Asia/Kolkata",
+                                        day: "numeric",
+                                        month: "short",
+                                        hour: "2-digit",
+                                        minute: "2-digit",
+                                        hour12: true,
+                                    })}
+
+                                    {" "}IST.
+
+                                </small>
+                            )}
+
                         </div>
                     )}
 
-                    <button type="submit" className="btn btn-primary" style={{ width: "100%", justifyContent: "center", padding: ".65rem" }} disabled={loading}>
-                        {loading ? <><span className="spinner" /> Signing in...</> : "Sign in"}
+                    {error && (
+                        <div
+                            className="secure-alert error"
+                            role="alert"
+                        >
+                            <AlertCircle size={18} />
+                            <span>{error}</span>
+                        </div>
+                    )}
+
+                    <button
+                        type="submit"
+                        className="secure-submit"
+                        disabled={loading}
+                    >
+
+                        {loading ? (
+                            <>
+                                <LoaderCircle
+                                    size={18}
+                                    className="secure-spinner"
+                                />
+
+                                Signing in...
+                            </>
+                        ) : (
+                            "Sign In"
+                        )}
+
                     </button>
+
                 </form>
+
+                <Link
+                    to="/reset-password"
+                    className="secure-back-link"
+                >
+                    Forgot or setting up your password?
+                </Link>
+
+                <div className="secure-footer">
+
+                    <ShieldCheck size={16} />
+
+                    World WebLogic HRMS
+
+                </div>
+
             </div>
-        </div>
+
+        </main>
     );
 };
 

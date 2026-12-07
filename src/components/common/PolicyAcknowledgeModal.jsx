@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { MdPolicy, MdClose } from "react-icons/md";
 import API from "../../services/api";
+import { sanitizePolicyHtml } from "../../utils/policyHtml";
 import "react-quill-new/dist/quill.snow.css";
 
 const PolicyAcknowledgeModal = ({ policy, onClose, onSuccess }) => {
@@ -71,7 +72,7 @@ const PolicyAcknowledgeModal = ({ policy, onClose, onSuccess }) => {
                                 padding: 0,          // ql-editor adds its own, override it
                                 minHeight: "unset",
                             }}
-                            dangerouslySetInnerHTML={{ __html: fullPolicy.content }}
+                            dangerouslySetInnerHTML={{ __html: sanitizePolicyHtml(fullPolicy.content) }}
                         />
                     ) : (
                         <div style={{ textAlign: "center", padding: 40, color: "#aaa" }}>No content available.</div>

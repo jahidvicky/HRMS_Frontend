@@ -50,14 +50,15 @@ const normalizeReport = (report) => {
     const filePath = report.file || "";
     const normalized = filePath.replace(/\\/g, "/");
     const clean = normalized.startsWith("/") ? normalized.slice(1) : normalized;
-    const isImg = clean && /\.(png|jpg|jpeg|gif|webp)$/i.test(clean);
+    const fileName = clean.split("?")[0].split("/").pop();
+    const isImg = fileName && /\.(png|jpg|jpeg|gif|webp)$/i.test(fileName);
 
     const toUrl = (path) =>
-        !path ? "" : path.startsWith("http") ? path : `${BASE_URL}/${path.replace(/^\//, "")}`;
+        !path ? "" : path.startsWith("http") ? path : `${BASE_URL}${path.startsWith("/api/") ? path : `/${path.replace(/^\//, "")}`}`;
 
     return {
         ...report,
-        fileName: clean ? clean.split("/").pop() : "",
+        fileName: fileName || "",
         filePreview: clean && isImg ? toUrl(clean) : null,
         fileUrl: clean ? toUrl(clean) : null,
     };

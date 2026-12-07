@@ -19,6 +19,7 @@ import {
     FaMoneyCheckAlt,
 } from "react-icons/fa";
 
+import EmployeeAvatar from "../../components/common/EmployeeAvatar";
 
 const css = `
 .tl-root *, .tl-root *::before, .tl-root *::after { box-sizing: border-box; }
@@ -224,9 +225,20 @@ const TLDashboard = () => {
                     {/* HERO */}
                     <div className="tl-hero">
                         <h2>
-                            {greeting.icon}
-                            {greeting.text}, {user?.name?.split(" ")[0]}
-                            <span className="tl-hero-badge">Team Lead</span>
+                            <EmployeeAvatar
+                                avatar={user?.avatar}
+                                name={user?.name}
+                                size={48}
+                                fallback={greeting.icon}
+                            />
+
+                            <span>
+                                {greeting.text}, {user?.name?.split(" ")[0]}
+                            </span>
+
+                            <span className="tl-hero-badge">
+                                Team Lead
+                            </span>
                         </h2>
                         <p>Your personal summary and team overview for this month</p>
 
@@ -386,9 +398,21 @@ const TLDashboard = () => {
                                 {teamMembers.map((member) => (
                                     <div key={member._id} className="tl-member-row">
                                         <div style={{ display: "flex", alignItems: "center", gap: ".6rem" }}>
-                                            <div className="tl-member-avatar">
-                                                {(member.name || "").split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2) || "?"}
-                                            </div>
+                                            <EmployeeAvatar
+                                                avatar={member.avatar}
+                                                name={member.name}
+                                                size={36}
+                                                fallback={
+                                                    <div className="tl-member-avatar">
+                                                        {(member.name || "")
+                                                            .split(" ")
+                                                            .map((n) => n[0])
+                                                            .join("")
+                                                            .toUpperCase()
+                                                            .slice(0, 2) || "?"}
+                                                    </div>
+                                                }
+                                            />
                                             <div>
                                                 <p style={{ fontSize: ".85rem", fontWeight: 600, color: "var(--text-1)" }}>{member.name}</p>
                                                 <p style={{ fontSize: ".75rem", color: "var(--text-3)" }}>{member.designation || member.department || "—"}</p>

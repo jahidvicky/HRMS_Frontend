@@ -5,6 +5,7 @@ import { isOnProbation, getProbationEndDate } from "../utils/probation";
 
 // Auth
 import Login from "../pages/auth/Login";
+import ResetPassword from "../pages/auth/ResetPassword";
 
 // Common
 import HolidayCalendar from "../components/common/HolidayCalendar";
@@ -143,6 +144,7 @@ const RoleRedirect = () => {
 const AppRoutes = () => (
     <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/" element={<RoleRedirect />} />
         <Route path="/employee/:employeeId" element={<PublicProfile />} />
 

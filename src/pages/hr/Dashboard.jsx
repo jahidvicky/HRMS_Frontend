@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
 import { useNavigate, Link } from "react-router-dom";
+import EmployeeAvatar from "../../components/common/EmployeeAvatar";
 
 const StatCard = ({ title, value, accent, action, actionLabel }) => {
     const nav = useNavigate();
@@ -39,6 +40,7 @@ const StatCard = ({ title, value, accent, action, actionLabel }) => {
 const HRDashboard = () => {
     const [stats, setStats] = useState(null);
     const [recent, setRecent] = useState([]);
+    const [employees, setEmployees] = useState([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -47,7 +49,11 @@ const HRDashboard = () => {
             API.get("/leave/all?status=pending&limit=5").catch(() => null),
             API.get("/users").catch(() => null),
         ]).then(([statsRes, leaveRes, usersRes]) => {
-            const users = usersRes?.data?.users || usersRes?.data?.employees || usersRes?.data?.data || [];
+            const users = usersRes?.data?.users ||
+                usersRes?.data?.employees ||
+                usersRes?.data?.data || [];
+
+            setEmployees(users);
             if (statsRes) {
                 setStats({ ...statsRes.data.data, totalEmployees: users.length });
             } else {
@@ -142,7 +148,30 @@ const HRDashboard = () => {
                                 <tbody>
                                     {recent.map(l => (
                                         <tr key={l._id}>
-                                            <td className="hrd-td-name">{l.user?.name || "—"}</td>
+                                            <td className="hrd-td-name">
+                                                <div
+                                                    style={{
+                                                        display: "flex",
+                                                        alignItems: "center",
+                                                        gap: "10px",
+                                                    }}
+                                                >
+                                                    <EmployeeAvatar
+                                                        avatar={
+                                                            l.user?.avatar ||
+                                                            employees.find(
+                                                                (emp) =>
+                                                                    String(emp._id) ===
+                                                                    String(l.user?._id || l.user)
+                                                            )?.avatar
+                                                        }
+                                                        name={l.user?.name}
+                                                        size={34}
+                                                    />
+
+                                                    <span>{l.user?.name || "—"}</span>
+                                                </div>
+                                            </td>
                                             <td className="hrd-td-type">{l.type}</td>
                                             <td>{new Date(l.fromDate).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" })}</td>
                                             <td>{new Date(l.toDate).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" })}</td>
