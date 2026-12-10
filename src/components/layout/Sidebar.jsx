@@ -268,7 +268,7 @@ const ICON_MAP = {
 
 const NavItem = ({ to, label, iconKey, onClick, collapsed }) => {
     const { pathname } = useLocation();
-    const { hasDot, clearDot } = useNotificationDots();
+    const { hasDot } = useNotificationDots();
 
     const active =
         pathname === to ||
@@ -281,14 +281,9 @@ const NavItem = ({ to, label, iconKey, onClick, collapsed }) => {
             pathname.startsWith(to + "/")
         );
 
-    // Clear dot when this tab becomes active
-    useEffect(() => {
-        if (active && hasDot(to)) {
-            clearDot(to);
-        }
-    }, [active, to, hasDot, clearDot]);
-
-    const showDot = hasDot(to) && !active;
+    // Keep the unread badge visible even on the active page. It is cleared
+    // only when its notification is marked read or the notifications are cleared.
+    const showDot = hasDot(to);
     const IconComponent = ICON_MAP[iconKey] || MdDashboard;
 
     return (

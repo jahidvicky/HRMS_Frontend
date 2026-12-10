@@ -12,8 +12,10 @@ import {
     ClipboardList,
     SplitSquareHorizontal,
     Timer,
+    FileText,
+    Pencil,
 } from "lucide-react";
-import API from "../../services/api";
+import API, { BASE_URL } from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
 import Swal from "sweetalert2";
 
@@ -70,17 +72,52 @@ const getISTDateString = (daysAgo = 0) => {
     return date.toISOString().split("T")[0];
 };
 
+const asISTDateInput = (value) => {
+    if (!value) return "";
+    const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).formatToParts(new Date(value));
+    const part = (type) => parts.find((item) => item.type === type)?.value || "";
+    return `${part("year")}-${part("month")}-${part("day")}`;
+};
+
+const formatLeaveDate = (value) => {
+    if (!value) return "—";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "—";
+    return new Intl.DateTimeFormat("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "Asia/Kolkata",
+    }).format(date);
+};
+
+const toUrl = (path) => {
+    if (!path) return "";
+    if (/^https?:\/\//i.test(path)) return path;
+    return `${BASE_URL}${path.startsWith("/") ? "" : "/"}${path}`;
+};
+
 /* ─── Component ─────────────────────────────────────────────────── */
 const Leave = () => {
     const [leaves, setLeaves] = useState([]);
     const [submitting, setSubmitting] = useState(false);
     const [success, setSuccess] = useState("");
     const [leaveBalance, setLeaveBalance] = useState(null);
+    const [editingLeaveId, setEditingLeaveId] = useState(null);
+    const [selectedDocument, setSelectedDocument] = useState(null);
+    const [removeDocument, setRemoveDocument] = useState(false);
     const [form, setForm] = useState({
         type: "casual",
         fromDate: "",
         toDate: "",
         reason: "",
+        duration: "full-day",
+        halfDaySession: "",
     });
 
     const user = JSON.parse(localStorage.getItem("user") || "{}");
@@ -148,7 +185,10 @@ const Leave = () => {
     };
 
     const handleClear = () => {
-        setForm({ type: "casual", fromDate: "", toDate: "", reason: "" });
+        setForm({ type: "casual", fromDate: "", toDate: "", reason: "", duration: "full-day", halfDaySession: "" });
+        setEditingLeaveId(null);
+        setSelectedDocument(null);
+        setRemoveDocument(false);
         setSuccess("");
     };
 
@@ -181,9 +221,26 @@ const Leave = () => {
         }
 
         try {
-            await API.post("/leave/apply", payload);
-            setSuccess("Leave request submitted successfully.");
-            setForm({ type: "casual", fromDate: "", toDate: "", reason: "" });
+            const body = new FormData();
+            Object.entries(payload).forEach(([key, value]) => body.append(key, value ?? ""));
+            if (selectedDocument) body.append("document", selectedDocument);
+            if (removeDocument) body.append("removeDocument", "true");
+
+            if (editingLeaveId) {
+                await API.put(`/leave/${editingLeaveId}`, body, {
+                    headers: { "Content-Type": "multipart/form-data" },
+                });
+                setSuccess("Pending leave updated successfully.");
+            } else {
+                await API.post("/leave/apply", body, {
+                    headers: { "Content-Type": "multipart/form-data" },
+                });
+                setSuccess("Leave request submitted successfully.");
+            }
+            setForm({ type: "casual", fromDate: "", toDate: "", reason: "", duration: "full-day", halfDaySession: "" });
+            setEditingLeaveId(null);
+            setSelectedDocument(null);
+            setRemoveDocument(false);
             fetchLeaves();
             fetchLeaveBalance();
         } catch (err) {
@@ -195,6 +252,47 @@ const Leave = () => {
             });
         } finally {
             setSubmitting(false);
+        }
+    };
+
+    const handleEdit = (leave) => {
+        if (leave.status !== "pending") return;
+        setEditingLeaveId(leave._id);
+        setSelectedDocument(null);
+        setRemoveDocument(false);
+        setSuccess("");
+        setForm({
+            type: leave.type,
+            fromDate: asISTDateInput(leave.fromDate),
+            toDate: asISTDateInput(leave.toDate),
+            reason: leave.reason || "",
+            duration: leave.duration || "full-day",
+            halfDaySession: leave.halfDaySession || "",
+        });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const handleWithdraw = async (id) => {
+        const result = await Swal.fire({
+            title: "Withdraw leave request?",
+            text: "Only pending leave requests can be withdrawn.",
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonText: "Withdraw request",
+            cancelButtonText: "Keep request",
+            confirmButtonColor: "#EF4444",
+        });
+        if (!result.isConfirmed) return;
+        try {
+            await API.put(`/leave/cancel/${id}`);
+            await fetchLeaves();
+            Swal.fire({ icon: "success", title: "Request withdrawn", timer: 2000, showConfirmButton: false });
+        } catch (err) {
+            Swal.fire({
+                icon: "error",
+                title: "Could not withdraw leave",
+                text: err.response?.data?.message || "Only pending leave can be withdrawn.",
+            });
         }
     };
 
@@ -513,7 +611,7 @@ const Leave = () => {
                 <div className="card">
                     <p className="fw-600" style={{ marginBottom: "1.1rem", display: "flex", alignItems: "center", gap: ".45rem" }}>
                         <Send size={15} strokeWidth={2.2} style={{ opacity: .7 }} />
-                        Apply Leave
+                        {editingLeaveId ? "Edit Pending Leave" : "Apply Leave"}
                     </p>
 
                     {/* ── Selected-type dynamic balance card (unchanged) ── */}
@@ -595,10 +693,39 @@ const Leave = () => {
                                 onChange={e => setForm({ ...form, type: e.target.value })}
                             >
                                 <option value="casual">Casual Leave</option>
+                                <option value="sick">Sick Leave</option>
+                                <option value="earned">Earned Leave</option>
                                 <option value="unpaid">Unpaid Leave</option>
                                 <option value="short-leave">Short Leave</option>
                             </select>
                         </div>
+
+                        {form.type !== "short-leave" && (
+                            <div className="form-group" style={{ margin: 0 }}>
+                                <label className="form-label">Duration</label>
+                                <select
+                                    className="input select"
+                                    value={form.duration}
+                                    onChange={(e) => setForm((prev) => ({ ...prev, duration: e.target.value }))}
+                                >
+                                    <option value="full-day">Full day</option>
+                                    <option value="half-day">Half day</option>
+                                </select>
+                                {form.duration === "half-day" && (
+                                    <select
+                                        className="input select"
+                                        value={form.halfDaySession}
+                                        onChange={(e) => setForm((prev) => ({ ...prev, halfDaySession: e.target.value }))}
+                                        required
+                                        style={{ marginTop: ".5rem" }}
+                                    >
+                                        <option value="">Choose half-day session</option>
+                                        <option value="first-half">First half</option>
+                                        <option value="second-half">Second half</option>
+                                    </select>
+                                )}
+                            </div>
+                        )}
 
                         {/* Date pickers — hidden for short leave (auto-set to today) */}
                         {form.type !== "short-leave" && (() => {
@@ -711,6 +838,33 @@ const Leave = () => {
                             />
                         </div>
 
+                        <div className="form-group" style={{ margin: 0 }}>
+                            <label className="form-label" htmlFor="leave-supporting-document">
+                                Supporting document <span style={{ color: "var(--text-3)", fontWeight: 400 }}>(optional, PDF or image, max 5 MB)</span>
+                            </label>
+                            <input
+                                id="leave-supporting-document"
+                                className="input"
+                                type="file"
+                                accept="application/pdf,image/jpeg,image/png,image/gif,image/webp"
+                                onChange={(e) => {
+                                    setSelectedDocument(e.target.files?.[0] || null);
+                                    setRemoveDocument(false);
+                                }}
+                            />
+                            {editingLeaveId && leaves.find((leave) => leave._id === editingLeaveId)?.medicalCertificate?.uploaded && !removeDocument && !selectedDocument && (
+                                <div style={{ display: "flex", alignItems: "center", gap: ".5rem", marginTop: ".4rem", fontSize: ".78rem" }}>
+                                    <FileText size={14} />
+                                    <a href={toUrl(leaves.find((leave) => leave._id === editingLeaveId).medicalCertificate.fileUrl)} target="_blank" rel="noreferrer">
+                                        {leaves.find((leave) => leave._id === editingLeaveId).medicalCertificate.fileName || "Current document"}
+                                    </a>
+                                    <button type="button" className="btn btn-sm" onClick={() => setRemoveDocument(true)}>Remove</button>
+                                </div>
+                            )}
+                            {selectedDocument && <p style={{ fontSize: ".78rem", margin: ".35rem 0 0", color: "var(--text-2)" }}>{selectedDocument.name}</p>}
+                            {removeDocument && <p style={{ fontSize: ".78rem", margin: ".35rem 0 0", color: "var(--danger)" }}>Current document will be removed.</p>}
+                        </div>
+
                         {/* Success message */}
                         {success && (
                             <div className="lv-success">
@@ -740,8 +894,19 @@ const Leave = () => {
                                         }}
                                     >
                                         <Send size={14} strokeWidth={2.2} />
-                                        {submitting ? "Submitting…" : "Apply"}
+                                        {submitting ? "Saving…" : editingLeaveId ? "Save Changes" : "Apply"}
                                     </button>
+
+                                    {editingLeaveId && (
+                                        <button
+                                            type="button"
+                                            className="btn lv-clear-btn"
+                                            onClick={handleClear}
+                                            disabled={submitting}
+                                        >
+                                            Cancel Edit
+                                        </button>
+                                    )}
 
                                     <button
                                         type="button"
@@ -802,9 +967,9 @@ const Leave = () => {
                                             flexWrap: "wrap",
                                         }}>
                                             <CalendarDays size={12} strokeWidth={2} />
-                                            {new Date(l.fromDate).toLocaleDateString()}
+                                            {formatLeaveDate(l.fromDate)}
                                             {" — "}
-                                            {new Date(l.toDate).toLocaleDateString()}
+                                            {formatLeaveDate(l.toDate)}
                                             <span style={{
                                                 background: "var(--surface-2, var(--border))",
                                                 borderRadius: "20px",
@@ -845,10 +1010,31 @@ const Leave = () => {
                                             <Info size={12} strokeWidth={2} style={{ marginTop: "1px", flexShrink: 0 }} />
                                             {l.reason}
                                         </p>
+                                        {l.medicalCertificate?.uploaded && l.medicalCertificate?.fileUrl && (
+                                            <a
+                                                href={toUrl(l.medicalCertificate.fileUrl)}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                style={{ display: "inline-flex", alignItems: "center", gap: ".3rem", fontSize: ".78rem", marginTop: ".3rem" }}
+                                            >
+                                                <FileText size={13} />
+                                                {l.medicalCertificate.fileName || "Supporting document"}
+                                            </a>
+                                        )}
                                     </div>
 
                                     <div className="lv-item-actions">
                                         {statusBadge(l.status)}
+                                        {l.status === "pending" && (
+                                            <>
+                                                <button type="button" onClick={() => handleEdit(l)} className="btn btn-sm" title="Edit pending request" style={{ display: "inline-flex", alignItems: "center", gap: ".35rem" }}>
+                                                    <Pencil size={13} strokeWidth={2.2} /> Edit
+                                                </button>
+                                                <button type="button" onClick={() => handleWithdraw(l._id)} className="btn btn-sm" title="Withdraw pending request" style={{ display: "inline-flex", alignItems: "center", gap: ".35rem", color: "var(--danger)" }}>
+                                                    <Trash2 size={13} strokeWidth={2.2} /> Withdraw
+                                                </button>
+                                            </>
+                                        )}
 
                                         {["hr", "manager", "superadmin"].includes(role) && (
                                             <button

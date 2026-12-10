@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, useCallback } from "react";
+import { useLocation } from "react-router-dom";
 import API from "../../services/api";
 import socket from "../../socket";
 import { toast } from "react-toastify";
-import { useNotificationDots } from "./NotificationDot";
+import { getNotificationTypesForRoute, useNotificationDots } from "./NotificationDot";
 
 /* ─── Bell SVG ───────────────────────────────────────────────────────────── */
 const BellIcon = () => (
@@ -351,15 +352,19 @@ const styles = `
 
 /* ─── Component ──────────────────────────────────────────────────────────── */
 const NotificationBell = () => {
+    const { pathname } = useLocation();
     const [open, setOpen] = useState(false);
     const [items, setItems] = useState([]);
     const [ringing, setRinging] = useState(false);
     const [filter, setFilter] = useState("all");
-    const { addDots } = useNotificationDots()
+    const { addDots, syncUnreadNotifications } = useNotificationDots();
+    const itemsRef = useRef(items);
+    itemsRef.current = items;
 
     const dropRef = useRef(null);
     const audioRef = useRef(null);
     const isInit = useRef(false);
+    const autoReadInFlight = useRef(new Set());
 
 
     /* ── Play sound ── */
@@ -438,10 +443,10 @@ const NotificationBell = () => {
             const res = await API.get("/notifications");
             const data = res.data.data || [];
             setItems(data);
-            // Restore dots for all unread on load/refresh
-            data.filter(n => !n.isRead).forEach(n => addDots(n.type));
+            // Rebuild route badges from persisted unread notifications.
+            syncUnreadNotifications(data);
         } catch { }
-    }, [addDots]);
+    }, [syncUnreadNotifications]);
 
     /* ── Mount: fetch + socket listeners ── */
     useEffect(() => {
@@ -497,6 +502,38 @@ const NotificationBell = () => {
         return () => clearInterval(id);
     }, [fetchNotifications]);
 
+    /* Opening a page with an unread route notification counts as seeing it. */
+    useEffect(() => {
+        const routeTypes = new Set(getNotificationTypesForRoute(pathname));
+        if (routeTypes.size === 0) return;
+
+        const unreadForRoute = items.filter((item) =>
+            !item.isRead &&
+            routeTypes.has(item.type) &&
+            !autoReadInFlight.current.has(item._id)
+        );
+        if (unreadForRoute.length === 0) return;
+
+        unreadForRoute.forEach((item) => autoReadInFlight.current.add(item._id));
+        Promise.allSettled(unreadForRoute.map(async (item) => {
+            await API.put(`/notifications/${item._id}`);
+            return item._id;
+        })).then((results) => {
+            const readIds = new Set(
+                results
+                    .filter((result) => result.status === "fulfilled")
+                    .map((result) => result.value)
+            );
+            if (readIds.size === 0) return;
+
+            const next = itemsRef.current.map((item) => readIds.has(item._id) ? { ...item, isRead: true } : item);
+            setItems(next);
+            syncUnreadNotifications(next);
+        }).finally(() => {
+            unreadForRoute.forEach((item) => autoReadInFlight.current.delete(item._id));
+        });
+    }, [pathname, items, syncUnreadNotifications]);
+
     /* ── Close on outside click ── */
     useEffect(() => {
         const handler = (e) => {
@@ -510,7 +547,9 @@ const NotificationBell = () => {
     const markRead = async (id) => {
         try {
             await API.put(`/notifications/${id}`);
-            setItems(prev => prev.map(n => n._id === id ? { ...n, isRead: true } : n));
+            const next = items.map(n => n._id === id ? { ...n, isRead: true } : n);
+            setItems(next);
+            syncUnreadNotifications(next);
         } catch { }
     };
 
@@ -518,7 +557,9 @@ const NotificationBell = () => {
     const markAll = async () => {
         try {
             await API.put("/notifications/mark-all-read");
-            setItems(prev => prev.map(n => ({ ...n, isRead: true })));
+            const next = items.map(n => ({ ...n, isRead: true }));
+            setItems(next);
+            syncUnreadNotifications(next);
         } catch { }
     };
 
@@ -527,13 +568,14 @@ const NotificationBell = () => {
         try {
             await API.delete("/notifications/clear");
             setItems([]);
+            syncUnreadNotifications([]);
         } catch { }
     };
 
     /* ── Derived ── */
     const unreadCount = items.filter(n => !n.isRead).length;
 
-    const FILTERS = ["all", "announcement", "leave_approved", "leave_rejected", "task_assigned", "ticket_replied"];
+    const FILTERS = ["all", "announcement", "leave_applied", "leave_approved", "leave_rejected", "task_assigned", "ticket_replied"];
 
     const displayed = filter === "all"
         ? items

@@ -18,6 +18,11 @@ const TYPE_TO_ROUTES = {
     general: [],
 };
 
+export const getNotificationTypesForRoute = (pathname = "") =>
+    Object.entries(TYPE_TO_ROUTES)
+        .filter(([, routes]) => routes.some((route) => pathname === route || pathname.startsWith(`${route}/`)))
+        .map(([type]) => type);
+
 export const NotificationDotProvider = ({ children }) => {
     // Set of route strings that have an unread dot
     const [dotRoutes, setDotRoutes] = useState(new Set());
@@ -32,6 +37,17 @@ export const NotificationDotProvider = ({ children }) => {
         });
     }, []);
 
+    const syncUnreadNotifications = useCallback((notifications = []) => {
+        const next = new Set();
+        notifications
+            .filter((notification) => !notification.isRead)
+            .forEach((notification) => {
+                (TYPE_TO_ROUTES[notification.type] || TYPE_TO_ROUTES.general)
+                    .forEach((route) => next.add(route));
+            });
+        setDotRoutes(next);
+    }, []);
+
     const clearDot = useCallback((route) => {
         setDotRoutes(prev => {
             if (!prev.has(route)) return prev;
@@ -44,7 +60,7 @@ export const NotificationDotProvider = ({ children }) => {
     const hasDot = useCallback((route) => dotRoutes.has(route), [dotRoutes]);
 
     return (
-        <NotificationDotContext.Provider value={{ addDots, clearDot, hasDot }}>
+        <NotificationDotContext.Provider value={{ addDots, clearDot, hasDot, syncUnreadNotifications }}>
             {children}
         </NotificationDotContext.Provider>
     );

@@ -137,7 +137,11 @@ const EmployeeLeaves = () => {
                     display: grid;
                     grid-template-columns: 1.4fr 1fr;
                     gap: 1.25rem;
-                    align-items: start;
+                    align-items: stretch;
+                }
+                .hlb-employee-card {
+                    display: flex;
+                    flex-direction: column;
                 }
                 .hlb-emp-row {
                     border: 1px solid var(--border);
@@ -152,6 +156,14 @@ const EmployeeLeaves = () => {
                 }
                 .hlb-emp-row:hover  { border-color: #818cf8; background: var(--surface-2); }
                 .hlb-emp-row.active { border-color: #4f46e5; background: #eef2ff; }
+                .hlb-emp-list {
+                    flex: 1;
+                    max-height: calc(100vh - var(--nav-h) - 15rem);
+                    min-height: 12rem;
+                    overflow-y: auto;
+                    padding: .1rem .35rem .1rem 0;
+                    scrollbar-gutter: stable;
+                }
                 .hlb-avatar {
                     width: 38px; height: 38px; border-radius: 50%;
                     display: flex; align-items: center; justify-content: center;
@@ -172,6 +184,15 @@ const EmployeeLeaves = () => {
                     grid-template-columns: repeat(3, 1fr);
                     gap: .65rem;
                     margin-top: .2rem;
+                }
+                .hlb-sticky-summary {
+                    position: sticky;
+                    top: calc(var(--nav-h) + .5rem);
+                    z-index: 5;
+                    background: var(--surface);
+                    padding: .25rem 0 .55rem;
+                    margin: -.25rem 0 -.2rem;
+                    box-shadow: 0 8px 10px -10px rgba(15, 23, 42, .35);
                 }
                 .hlb-stat-box {
                     border-radius: 10px;
@@ -233,6 +254,8 @@ const EmployeeLeaves = () => {
                 }
                 @media (max-width: 768px) {
                     .hlb-grid { grid-template-columns: 1fr; }
+                    .hlb-grid { align-items: start; }
+                    .hlb-emp-list { max-height: 55vh; }
                 }
             `}</style>
 
@@ -244,7 +267,7 @@ const EmployeeLeaves = () => {
             <div className="hlb-grid">
 
                 {/* ── Left: Employee List ── */}
-                <div className="card">
+                <div className="card hlb-employee-card">
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
                         <p className="fw-600">Employees</p>
                         <span style={{ fontSize: ".78rem", color: "var(--text-3)" }}>
@@ -279,7 +302,7 @@ const EmployeeLeaves = () => {
                     ) : filtered.length === 0 ? (
                         <p className="hlb-empty">No employees found</p>
                     ) : (
-                        <div style={{ display: "flex", flexDirection: "column", gap: ".6rem" }}>
+                        <div className="hlb-emp-list" style={{ display: "flex", flexDirection: "column", gap: ".6rem" }}>
                             {filtered.map(emp => {
                                 const { total, used, remaining } =
                                     computeBalanceTotals(emp.leaveBalance);
@@ -353,42 +376,44 @@ const EmployeeLeaves = () => {
                     ) : (
                         <div style={{ display: "flex", flexDirection: "column", gap: ".9rem" }}>
 
-                            {/* Employee header */}
-                            <div style={{
-                                background: "var(--surface-2)", border: "1px solid var(--border)",
-                                borderRadius: "var(--radius-md)", padding: ".85rem 1rem",
-                                display: "flex", alignItems: "center", gap: ".75rem",
-                            }}>
-                                <div className="hlb-avatar" style={{ background: avatarColor(selected.name) }}>
-                                    {initials(selected.name)}
-                                </div>
-                                <div>
-                                    <p className="fw-600" style={{ fontSize: ".9rem" }}>{selected.name}</p>
-                                    <p style={{ fontSize: ".75rem", color: "var(--text-3)" }}>
-                                        {selected.employeeId} · {selected.email}
-                                    </p>
-                                </div>
-                            </div>
-
-                            {/* Current stats — computed live from selected */}
-                            {(() => {
-                                const { total, used, remaining } = computeBalanceTotals(selected?.leaveBalance);
-                                return (
-                                    <div className="hlb-stat-row">
-                                        {[
-                                            { label: "Total Allocated", val: total, bg: "rgba(99,102,241,.15)", color: "#4f46e5", border: "#c7d2fe" },
-                                            { label: "Used", val: used, bg: "#fef2f2", color: "#dc2626", border: "#fecaca" },
-                                            { label: "Remaining", val: remaining, bg: "#f0fdf4", color: "#16a34a", border: "#bbf7d0" },
-                                        ].map(s => (
-                                            <div key={s.label} className="hlb-stat-box"
-                                                style={{ background: s.bg, borderColor: s.border, color: s.color }}>
-                                                <div className="stat-val">{s.val}</div>
-                                                <div className="stat-lbl">{s.label}</div>
-                                            </div>
-                                        ))}
+                            <div className="hlb-sticky-summary">
+                                {/* Employee header */}
+                                <div style={{
+                                    background: "var(--surface-2)", border: "1px solid var(--border)",
+                                    borderRadius: "var(--radius-md)", padding: ".85rem 1rem",
+                                    display: "flex", alignItems: "center", gap: ".75rem",
+                                }}>
+                                    <div className="hlb-avatar" style={{ background: avatarColor(selected.name) }}>
+                                        {initials(selected.name)}
                                     </div>
-                                );
-                            })()}
+                                    <div>
+                                        <p className="fw-600" style={{ fontSize: ".9rem" }}>{selected.name}</p>
+                                        <p style={{ fontSize: ".75rem", color: "var(--text-3)" }}>
+                                            {selected.employeeId} · {selected.email}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                {/* Current stats — computed live from selected */}
+                                {(() => {
+                                    const { total, used, remaining } = computeBalanceTotals(selected?.leaveBalance);
+                                    return (
+                                        <div className="hlb-stat-row">
+                                            {[
+                                                { label: "Total Allocated", val: total, bg: "rgba(99,102,241,.15)", color: "#4f46e5", border: "#c7d2fe" },
+                                                { label: "Used", val: used, bg: "#fef2f2", color: "#dc2626", border: "#fecaca" },
+                                                { label: "Remaining", val: remaining, bg: "#f0fdf4", color: "#16a34a", border: "#bbf7d0" },
+                                            ].map(s => (
+                                                <div key={s.label} className="hlb-stat-box"
+                                                    style={{ background: s.bg, borderColor: s.border, color: s.color }}>
+                                                    <div className="stat-val">{s.val}</div>
+                                                    <div className="stat-lbl">{s.label}</div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    );
+                                })()}
+                            </div>
 
                             {/* Per-type inputs */}
                             <p className="fw-600" style={{
