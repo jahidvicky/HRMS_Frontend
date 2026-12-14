@@ -88,7 +88,7 @@ const StatusBadge = ({ status, isPreview }) => {
 // ─────────────────────────────────────────────
 //  Preview / Detail Modal Sub-component
 // ─────────────────────────────────────────────
-const SalaryPreviewModal = ({ isOpen, onClose, data }) => {
+const SalaryPreviewModal = ({ isOpen, onClose, data, onPassLeave }) => {
     if (!isOpen || !data) return null;
 
     // Distinguish between Live Preview (no status) and Saved Payroll record
@@ -96,6 +96,20 @@ const SalaryPreviewModal = ({ isOpen, onClose, data }) => {
     const earnedAmount = data.grossEarnings ?? data.earnedTillDate;
     const netAmount = data.netSalary ?? data.projectedMonthEndNet;
     const tdsAmount = data.statutoryDeductions?.tds?.amount ?? data.projectedMonthEndTDS ?? 0;
+    const lopBreakdown = data.lopBreakdown || {};
+    // Older payroll documents receive schema defaults (zeros) for the newer
+    // breakdown fields. Detect those records and fall back to their saved totals.
+    const hasLopBreakdown = Object.values(lopBreakdown).some((value) => Number(value) > 0);
+    const shownAbsentDays = hasLopBreakdown ? Number(lopBreakdown.absentDays || 0) : Number(data.absentDays || 0);
+    const shownUnpaidLeaveBeforePass = hasLopBreakdown
+        ? Number(lopBreakdown.baseUnpaidLeaveDays || 0)
+        : Number(data.unpaidLeave || 0);
+    const shownHalfDayLop = hasLopBreakdown
+        ? Number(lopBreakdown.baseHalfDayDays || 0)
+        : Number(data.halfDays || 0) * 0.5;
+    const shownUnpaidSandwichDays = hasLopBreakdown
+        ? Number(lopBreakdown.unpaidSandwichDays || 0)
+        : Number(data.unpaidSandwichDays || 0);
 
     return (
         <div style={{
@@ -133,10 +147,10 @@ const SalaryPreviewModal = ({ isOpen, onClose, data }) => {
                             </div>
                         </div>
 
-                        {isSavedRecord && (
+                        {(isSavedRecord || data.lopDays !== undefined) && (
                             <>
                                 {/* Attendance Breakdown */}
-                                <div style={{ background: "var(--surface-2)", padding: "12px", borderRadius: "10px", display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: "10px", textAlign: "center" }}>
+                                <div style={{ background: "var(--surface-2)", padding: "12px", borderRadius: "10px", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(95px, 1fr))", gap: "10px", textAlign: "center" }}>
                                     <div>
                                         <p style={{ fontSize: ".65rem", color: "var(--text-3)", margin: 0 }}>PRESENT</p>
                                         <p style={{ fontSize: ".9rem", fontWeight: 700, margin: 0 }}>{data.presentDays}d</p>
@@ -152,6 +166,14 @@ const SalaryPreviewModal = ({ isOpen, onClose, data }) => {
                                     <div>
                                         <p style={{ fontSize: ".65rem", color: "var(--text-3)", margin: 0 }}>PAID LEAVE</p>
                                         <p style={{ fontSize: ".9rem", fontWeight: 700, margin: 0, color: "#1d4ed8" }}>{data.paidLeave || 0}d</p>
+                                    </div>
+                                    <div>
+                                        <p style={{ fontSize: ".65rem", color: "var(--text-3)", margin: 0 }}>UNPAID LEAVE</p>
+                                        <p style={{ fontSize: ".9rem", fontWeight: 700, margin: 0, color: "#b91c1c" }}>{data.unpaidLeave || 0}d</p>
+                                    </div>
+                                    <div>
+                                        <p style={{ fontSize: ".65rem", color: "var(--text-3)", margin: 0 }}>UNPAID SANDWICH</p>
+                                        <p style={{ fontSize: ".9rem", fontWeight: 700, margin: 0, color: "#b91c1c" }}>{data.unpaidSandwichDays || 0}d</p>
                                     </div>
                                     <div>
                                         <p style={{ fontSize: ".65rem", color: "var(--text-3)", margin: 0 }}>LOP DAYS</p>
@@ -186,9 +208,32 @@ const SalaryPreviewModal = ({ isOpen, onClose, data }) => {
 
                                     <div style={{ background: "var(--surface-3)", padding: "8px 12px", fontSize: ".75rem", fontWeight: 800, color: "var(--text-2)", borderTop: "1px solid var(--border)" }}>DEDUCTIONS</div>
                                     <div style={{ padding: "12px" }}>
+                                        {Number(data.lopAmount || data.totalAttendanceDeductions || 0) > 0 && (
+                                            <div style={{ marginBottom: 10, padding: 10, borderRadius: 8, background: "#fff7f7", border: "1px solid #fecaca" }}>
+                                                <div style={{ fontWeight: 700, fontSize: ".84rem", color: "#991b1b", display: "flex", justifyContent: "space-between", gap: 12 }}>
+                                                    <span>Loss of pay ({Number(data.lopDays || 0)} days)</span>
+                                                    <span>- ₹{Number(data.lopAmount || data.totalAttendanceDeductions || 0).toLocaleString("en-IN")}</span>
+                                                </div>
+                                                <div style={{ marginTop: 6, display: "grid", gap: 4, fontSize: ".76rem", color: "var(--text-2)" }}>
+                                                    <span>Absent: {shownAbsentDays}d</span>
+                                                    <span>Unpaid leave before pass: {shownUnpaidLeaveBeforePass}d</span>
+                                                    {Number(data.lopBreakdown?.passedUnpaidLeaveDays || 0) > 0 && (
+                                                        <span>Unpaid leave covered: {data.lopBreakdown.passedUnpaidLeaveDays}d · remaining: {data.unpaidLeave}d</span>
+                                                    )}
+                                                    <span>Half-day deduction: {shownHalfDayLop}d</span>
+                                                    <span>Unpaid sandwich: {shownUnpaidSandwichDays}d</span>
+                                                    {Number(data.passedLeaveDays || 0) > 0 && (
+                                                        <span style={{ color: "#047857", fontWeight: 700 }}>
+                                                            Paid leave passed: {data.passedLeaveDays}d
+                                                            {Number(data.lopBreakdown?.passedAbsentDays || 0) > 0 && ` · absence covered: ${data.lopBreakdown.passedAbsentDays}d`}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
                                         {(() => {
                                             const DEDUCTION_LABELS = { pf: "Provident Fund (PF)", esi: "ESI", professionalTax: "Professional Tax", tds: "Income Tax (TDS)" };
-                                            return Object.entries(data.statutoryDeductions || {})
+                                            const statutoryRows = Object.entries(data.statutoryDeductions || {})
                                                 .filter(([, ded]) => ded && ded.amount > 0)
                                                 .map(([key, ded], i) => (
                                                     <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: ".85rem", marginBottom: "6px" }}>
@@ -196,6 +241,16 @@ const SalaryPreviewModal = ({ isOpen, onClose, data }) => {
                                                         <span style={{ fontWeight: 600, color: "#dc2626" }}>- ₹{ded.amount?.toLocaleString()}</span>
                                                     </div>
                                                 ));
+                                            const total = data.deductions ?? ((data.lopAmount || data.totalAttendanceDeductions || 0) + (data.totalStatutoryDeductions || Object.values(data.statutoryDeductions || {}).reduce((sum, item) => sum + Number(item?.amount || 0), 0)));
+                                            return <>
+                                                {statutoryRows}
+                                                {total > 0 && (
+                                                    <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid var(--border)", paddingTop: 8, marginTop: 8, fontSize: ".86rem", fontWeight: 800 }}>
+                                                        <span>Total deductions</span>
+                                                        <span style={{ color: "#dc2626" }}>- ₹{Number(total).toLocaleString("en-IN")}</span>
+                                                    </div>
+                                                )}
+                                            </>;
                                         })()}
                                     </div>
                                 </div>
@@ -225,6 +280,28 @@ const SalaryPreviewModal = ({ isOpen, onClose, data }) => {
                                 {isSavedRecord ? `Payout for ${MONTHS[data.month - 1]} ${data.year}` : "Expected payout if no further LOPs occur"}
                             </p>
                         </div>
+
+                        {isSavedRecord && data.status === "draft" && (
+                            <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: 12, border: "1px solid #c4b5fd", borderRadius: 10, background: "rgba(99,91,255,.06)" }}>
+                                <div style={{ fontSize: ".78rem", color: "var(--text-2)" }}>
+                                    Passing unpaid days uses the selected paid leave balance and recalculates this draft.
+                                </div>
+                                <button onClick={() => onPassLeave?.(data)} style={{ border: 0, borderRadius: 8, padding: "10px 14px", background: "#635bff", color: "white", fontWeight: 700, cursor: "pointer" }}>
+                                    Pass Unpaid Leave
+                                </button>
+                            </div>
+                        )}
+                        {data.leavePassAdjustments?.length > 0 && (
+                            <div style={{ border: "1px solid var(--border)", borderRadius: 10, padding: 12 }}>
+                                <div style={{ fontSize: ".75rem", fontWeight: 800, marginBottom: 6 }}>LEAVE PASS HISTORY</div>
+                                {data.leavePassAdjustments.map((entry, index) => (
+                                    <div key={`${entry._id || index}`} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: ".78rem", padding: "4px 0" }}>
+                                        <span>{entry.days}d from {entry.leaveType} leave · balance after: {entry.balanceAfter ?? "—"}d</span>
+                                        <span>{entry.appliedBy?.name || "Authorized payroll user"}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>
@@ -644,6 +721,68 @@ const PayrollMgmt = () => {
     const handleViewPayslip = (p) => {
         setPreviewData(p);
         setIsPreviewModalOpen(true);
+    };
+
+    const handlePassUnpaidLeave = async (payroll) => {
+        try {
+            const optionsResponse = await API.get(`/payroll/${payroll._id}/leave-pass-options`);
+            const { passableDays, alreadyPassedDays, leaveBalances } = optionsResponse.data;
+            const types = ["casual", "sick", "earned"];
+            const firstAvailable = types.find((type) => leaveBalances[type] > 0);
+            if (!passableDays || !firstAvailable) {
+                showToast(!passableDays ? "There are no unpaid/absent days left to pass." : "No paid leave balance is available.", "error");
+                return;
+            }
+
+            const optionsHtml = types.map((type) => {
+                const label = `${type[0].toUpperCase()}${type.slice(1)} Leave — ${leaveBalances[type]} day(s) available`;
+                return `<option value="${type}" ${leaveBalances[type] <= 0 ? "disabled" : ""} ${type === firstAvailable ? "selected" : ""}>${label}</option>`;
+            }).join("");
+
+            const result = await Swal.fire({
+                title: "Pass Unpaid Leave",
+                html: `
+                    <p style="margin:0 0 12px;color:#64748b">Up to <b>${passableDays}</b> unpaid/absent day(s) can be passed. Already passed: ${alreadyPassedDays} day(s).</p>
+                    <label for="pass-days" style="display:block;text-align:left;font-size:13px;margin:10px 0 5px">Days to pass</label>
+                    <input id="pass-days" class="swal2-input" type="number" min="0.5" max="${passableDays}" step="0.5" value="0.5" style="margin:0;width:100%;box-sizing:border-box">
+                    <label for="pass-leave-type" style="display:block;text-align:left;font-size:13px;margin:12px 0 5px">Deduct from leave balance</label>
+                    <select id="pass-leave-type" class="swal2-select" style="display:block;margin:0;width:100%;box-sizing:border-box">${optionsHtml}</select>
+                    <p style="margin:10px 0 0;text-align:left;font-size:12px;color:#64748b">This action changes the draft salary and reduces the selected balance.</p>
+                `,
+                showCancelButton: true,
+                confirmButtonText: "Pass & Recalculate",
+                cancelButtonText: "Cancel",
+                showLoaderOnConfirm: true,
+                allowOutsideClick: () => !Swal.isLoading(),
+                preConfirm: async () => {
+                    const days = Number(document.getElementById("pass-days")?.value);
+                    const leaveType = document.getElementById("pass-leave-type")?.value;
+                    if (!Number.isFinite(days) || days <= 0 || days * 2 % 1 !== 0) {
+                        Swal.showValidationMessage("Enter a positive number in 0.5-day increments.");
+                        return false;
+                    }
+                    if (days > passableDays || days > leaveBalances[leaveType]) {
+                        Swal.showValidationMessage("The requested days exceed the unpaid balance or available leave balance.");
+                        return false;
+                    }
+                    try {
+                        const response = await API.post(`/payroll/${payroll._id}/pass-unpaid-leave`, { days, leaveType });
+                        return response.data;
+                    } catch (error) {
+                        Swal.showValidationMessage(error.response?.data?.message || "Could not pass leave and recalculate payroll.");
+                        return false;
+                    }
+                },
+            });
+
+            if (result.isConfirmed && result.value?.payroll) {
+                setPreviewData(result.value.payroll);
+                await fetchPayrolls();
+                showToast(`${result.value.message} ${result.value.updatedBalance.available} ${result.value.updatedBalance.leaveType} day(s) remain.`);
+            }
+        } catch (error) {
+            showToast(error.response?.data?.message || "Could not load leave pass options.", "error");
+        }
     };
 
     const handleShowIncrement = (emp) => {
@@ -1209,6 +1348,21 @@ const PayrollMgmt = () => {
                                                                 {p.paidLeave}PL
                                                             </span>
                                                         )}
+                                                        {p.unpaidLeave > 0 && (
+                                                            <span className="att-dot" style={{ background: "rgba(239,68,68,.12)", color: "#991b1b", borderColor: "#fca5a5" }} title="Approved leave not covered by leave balance">
+                                                                {p.unpaidLeave}UL
+                                                            </span>
+                                                        )}
+                                                        {p.unpaidSandwichDays > 0 && (
+                                                            <span className="att-dot" style={{ background: "#fff7ed", color: "#9a3412", borderColor: "#fdba74" }} title="Unpaid weekend or holiday days under the sandwich policy">
+                                                                {p.unpaidSandwichDays}US
+                                                            </span>
+                                                        )}
+                                                        {p.passedLeaveDays > 0 && (
+                                                            <span className="att-dot" style={{ background: "#ecfdf5", color: "#047857", borderColor: "#86efac" }} title="Unpaid/absent days covered using paid leave">
+                                                                {p.passedLeaveDays} Passed
+                                                            </span>
+                                                        )}
                                                         {p.remainingWorkingDays > 0 && (
                                                             <span className="att-dot" style={{ background: "var(--border)", color: "#4b5563", borderColor: "var(--border)" }} title="Upcoming working days in the month">
                                                                 <FiClock size={10} />{p.remainingWorkingDays} Pend
@@ -1331,6 +1485,7 @@ const PayrollMgmt = () => {
                 isOpen={isPreviewModalOpen}
                 onClose={() => setIsPreviewModalOpen(false)}
                 data={previewData}
+                onPassLeave={handlePassUnpaidLeave}
             />
 
             {/* Employee Picker (for increments without a generated payslip) */}

@@ -64,13 +64,13 @@ const AttendanceModal = ({ data, onClose, holidays = [] }) => {
         },
         {
             label: "Status",
-            value: data.status
+            value: data.displayStatus || (data.status
                 ? data.status
                 : holiday
                     ? "Holiday"
                     : weekend
                         ? "Weekend"
-                        : "Absent",
+                        : "Absent"),
         },
         {
             label: "Punch In",
@@ -140,6 +140,7 @@ const AttendanceModal = ({ data, onClose, holidays = [] }) => {
     ];
     const getStatusBadge = () => {
         if (data.status === "not_joined" || data.status === "inactive" || data.status === "pre_system") return "badge-neutral";
+        if (data.isHalfDayLeave) return "badge-warn";
         if (data.status === "leave" || data.onLeave) return "badge-leave";
         if (holiday) return "badge-holiday";
         if (weekend) return "badge-weekend";
@@ -162,6 +163,7 @@ const AttendanceModal = ({ data, onClose, holidays = [] }) => {
         if (data.status === "not_joined") return "Not Joined";
         if (data.status === "inactive") return "Inactive";
         if (data.status === "pre_system") return "No Record (Account not yet created)";
+        if (data.isHalfDayLeave) return `Half Day Leave${data.leaveType ? ` · ${data.leaveType}` : ""}`;
         if (data.status === "leave" || data.onLeave) return "On Leave";
         if (holiday) return holidayName || "Holiday";
         if (weekend) return "Weekend";

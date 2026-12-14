@@ -50,7 +50,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     // ─────────────────────────────────────────────
-    //  RESTORE SESSION ON PAGE REFRESH
+    //  RESTORE AUTHENTICATION ON PAGE REFRESH
     // ─────────────────────────────────────────────
     useEffect(() => {
 
@@ -103,6 +103,13 @@ export const AuthProvider = ({ children }) => {
 
         // Local tracking agent sync
         sendTokenToAgentServer(data.token);
+    };
+
+    const replaceToken = (token) => {
+        if (!token) return;
+        localStorage.setItem("token", token);
+        sendTokenToAgent(token);
+        sendTokenToAgentServer(token);
     };
 
     // ─────────────────────────────────────────────
@@ -171,6 +178,7 @@ export const AuthProvider = ({ children }) => {
                 user,
                 setUser,
                 login,
+                replaceToken,
                 logout,
                 refreshUser,
             }}

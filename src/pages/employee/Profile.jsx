@@ -4,7 +4,6 @@ import { AuthContext } from "../../context/AuthContext";
 import DashboardLayout from "../../components/layout/DashboardLayout";
 import API, { BASE_URL, QR_CODE_URL } from "../../services/api";
 import Swal from "sweetalert2";
-import ActiveSessions from "../../components/common/ActiveSessions";
 
 // react-icons — lucide set
 import {
@@ -12,7 +11,7 @@ import {
     LuCalendar, LuCircleDot, LuPhone, LuCake, LuGlobe, LuHeart,
     LuPencil, LuCreditCard, LuLock, LuUpload, LuX, LuCheck,
     LuTriangleAlert, LuRefreshCw, LuSave, LuKeyRound, LuEye,
-    LuEyeOff, LuChevronDown, LuFolder, LuInfo, LuMonitor,
+    LuEyeOff, LuChevronDown, LuFolder, LuInfo,
 } from "react-icons/lu";
 import StopwatchLoader from "../../components/common/StopwatchLoader";
 import { QRCodeSVG } from "qrcode.react";
@@ -167,7 +166,6 @@ const TABS = [
     { id: "bank", label: "Bank", Icon: LuCreditCard },
     { id: "security", label: "Security", Icon: LuLock },
     { id: "idcard", label: "ID Card", Icon: LuBadge },
-    { id: "sessions", label: "Sessions", Icon: LuMonitor },
 ];
 
 const ROLE_COLORS = {
@@ -322,7 +320,7 @@ const ProgressRing = ({ pct, size = 56, stroke = 5 }) => {
    MAIN COMPONENT
 ════════════════════════════════════════ */
 export default function Profile() {
-    const { user, setUser, refreshUser } = useContext(AuthContext);
+    const { user, setUser, refreshUser, replaceToken } = useContext(AuthContext);
     const fileRef = useRef(null);
 
     const initials = user?.name
@@ -369,6 +367,8 @@ export default function Profile() {
 
     /* ── password ── */
     const [pwForm, setPwForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
+    const [pwOtp, setPwOtp] = useState("");
+    const [pwOtpSent, setPwOtpSent] = useState(false);
     const [pwMsg, setPwMsg] = useState(null);
     const [pwLoading, setPwLoading] = useState(false);
     const [showPw, setShowPw] = useState(false);
@@ -607,21 +607,37 @@ export default function Profile() {
     };
 
     /* ── password ── */
-    const handlePwChange = async (e) => {
-        e.preventDefault();
+    const sendPasswordChangeOtp = async () => {
         if (pwForm.newPassword !== pwForm.confirmPassword)
             return setPwMsg({ type: "error", text: "Passwords don't match." });
-        if (pwForm.newPassword.length < 6)
-            return setPwMsg({ type: "error", text: "Min 6 characters." });
+        if (pwForm.newPassword.length < 12)
+            return setPwMsg({ type: "error", text: "Use at least 12 characters." });
         if (pwForm.newPassword === pwForm.currentPassword)
             return setPwMsg({ type: "error", text: "New password cannot be the same as current password." });
         setPwLoading(true); setPwMsg(null);
         try {
-            await API.put("/users/me/password", { currentPassword: pwForm.currentPassword, newPassword: pwForm.newPassword });
-            setPwMsg({ type: "success", text: "Password changed! Details sent to your email." });
-            setPwForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+            const { data } = await API.put("/users/me/password", { currentPassword: pwForm.currentPassword, newPassword: pwForm.newPassword });
+            setPwOtpSent(true);
+            setPwMsg({ type: "success", text: data.message || "A verification code was sent to your registered email. It expires in 10 minutes." });
         } catch (err) {
-            setPwMsg({ type: "error", text: err?.response?.data?.message || "Password change failed." });
+            setPwMsg({ type: "error", text: err?.response?.data?.message || "Could not send the verification code." });
+        } finally { setPwLoading(false); }
+    };
+
+    const handlePwChange = async (e) => {
+        e.preventDefault();
+        if (!pwOtpSent) return sendPasswordChangeOtp();
+        if (!/^\d{6}$/.test(pwOtp)) return setPwMsg({ type: "error", text: "Enter the 6-digit email code." });
+        setPwLoading(true); setPwMsg(null);
+        try {
+            const { data } = await API.post("/users/me/password/verify", { otp: pwOtp });
+            replaceToken(data.token);
+            setPwMsg({ type: "success", text: "Password changed successfully. A confirmation was sent to your registered email." });
+            setPwForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+            setPwOtp("");
+            setPwOtpSent(false);
+        } catch (err) {
+            setPwMsg({ type: "error", text: err?.response?.data?.message || "Password verification failed." });
         } finally { setPwLoading(false); }
     };
 
@@ -1479,23 +1495,29 @@ export default function Profile() {
                 <form onSubmit={handlePwChange} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
                     <div>
                         <Label>Current Password</Label>
-                        <Input type={showPw ? "text" : "password"} placeholder="Enter current password"
-                            value={pwForm.currentPassword} onChange={e => setPwForm(p => ({ ...p, currentPassword: e.target.value }))} required />
+                            <Input type={showPw ? "text" : "password"} placeholder="Enter current password" autoComplete="current-password" disabled={pwOtpSent}
+                                value={pwForm.currentPassword} onChange={e => setPwForm(p => ({ ...p, currentPassword: e.target.value }))} required />
                     </div>
                     <div className="pf-grid-2" style={g2}>
                         <div>
                             <Label>New Password</Label>
-                            <Input type={showPw ? "text" : "password"} placeholder="Min 6 characters"
+                            <Input type={showPw ? "text" : "password"} placeholder="At least 12 characters" autoComplete="new-password" disabled={pwOtpSent}
                                 value={pwForm.newPassword} onChange={e => setPwForm(p => ({ ...p, newPassword: e.target.value }))} required />
                         </div>
                         <div>
                             <Label>Confirm Password</Label>
-                            <Input type={showPw ? "text" : "password"} placeholder="Repeat new password"
+                            <Input type={showPw ? "text" : "password"} placeholder="Repeat new password" autoComplete="new-password" disabled={pwOtpSent}
                                 value={pwForm.confirmPassword} onChange={e => setPwForm(p => ({ ...p, confirmPassword: e.target.value }))} required />
                         </div>
                     </div>
 
-                    {pwForm.newPassword && (() => {
+                    {pwOtpSent && <div>
+                        <Label>Email verification code</Label>
+                        <Input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" placeholder="Enter the 6-digit code" value={pwOtp} onChange={e => setPwOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} required />
+                        <button type="button" onClick={sendPasswordChangeOtp} disabled={pwLoading} style={{ border: 0, background: "transparent", color: T.accent, padding: "8px 0", cursor: "pointer", fontFamily: ff, fontSize: 12 }}>Resend code</button>
+                    </div>}
+
+                    {!pwOtpSent && pwForm.newPassword && (() => {
                         const s = getStrength(pwForm.newPassword);
                         const clrs = ["#ef4444", "#f97316", "#eab308", "#22c55e"];
                         const lbls = ["", "Weak", "Fair", "Good", "Strong"];
@@ -1512,7 +1534,7 @@ export default function Profile() {
                         );
                     })()}
 
-                    {pwForm.confirmPassword && (
+                    {!pwOtpSent && pwForm.confirmPassword && (
                         <span style={{ fontSize: 11.5, fontWeight: 600, fontFamily: ff, color: pwForm.newPassword === pwForm.confirmPassword ? T.success : T.error, display: "flex", alignItems: "center", gap: 5 }}>
                             {pwForm.newPassword === pwForm.confirmPassword
                                 ? <><LuCheck size={13} /> Passwords match</>
@@ -1520,7 +1542,7 @@ export default function Profile() {
                         </span>
                     )}
 
-                    {pwForm.newPassword && pwForm.currentPassword && pwForm.newPassword === pwForm.currentPassword && (
+                    {!pwOtpSent && pwForm.newPassword && pwForm.currentPassword && pwForm.newPassword === pwForm.currentPassword && (
                         <span style={{ fontSize: 11.5, fontWeight: 600, fontFamily: ff, color: T.error, display: "flex", alignItems: "center", gap: 5 }}>
                             <LuX size={13} /> New password must be different from current password
                         </span>
@@ -1535,7 +1557,7 @@ export default function Profile() {
                     {pwMsg && <Alert {...pwMsg} />}
                     <div>
                         <Btn type="submit" loading={pwLoading}>
-                            <LuKeyRound size={14} /> {pwLoading ? "Updating…" : "Change Password"}
+                            <LuKeyRound size={14} /> {pwLoading ? "Please wait…" : pwOtpSent ? "Verify code & change password" : "Send verification code"}
                         </Btn>
                     </div>
                 </form>
@@ -1544,20 +1566,6 @@ export default function Profile() {
         /* ── ID CARD ── */
         idcard: (
             <EmployeeIDCard user={user} logoImg={logoImg} BASE_URL={BASE_URL} />
-        ),
-        /* ── SESSIONS ── */
-        sessions: (
-            <div style={{ animation: "slideIn .25s ease" }}>
-                <div style={{ marginBottom: 22 }}>
-                    <p style={{ fontFamily: ff, fontWeight: 800, fontSize: 16, color: T.text, margin: "0 0 4px" }}>
-                        Active Sessions
-                    </p>
-                    <p style={{ fontFamily: ff, fontSize: 13, color: T.textSub, margin: 0 }}>
-                        Devices and browsers currently signed in to your account
-                    </p>
-                </div>
-                <ActiveSessions />
-            </div>
         ),
     };
 

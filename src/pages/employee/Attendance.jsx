@@ -1381,6 +1381,8 @@ const Attendance = () => {
                                     } else if (rec) {
                                         if (rec.status === "leave" || rec.onLeave || rec.leaveApproved) {
                                             sCls = "s-leave";
+                                        } else if (rec.isHalfDayLeave) {
+                                            sCls = "s-halfday";
                                         } else if (rec.status === "absent" || (!rec.punchIn && !rec.punchOut)) {
                                             sCls = "s-absent";
                                         } else if (rec.isHalfDay) {
@@ -1447,7 +1449,7 @@ const Attendance = () => {
                                             title={
                                                 holiday ? `Holiday: ${holiday.name}`
                                                     : weekend ? `Weekend: ${DAYS[currentDate.getDay()]}`
-                                                        : rec ? `${rec.status}${rec.isLate ? " · Late" : ""}${rec.isHalfDay ? " · Half Day" : ""}`
+                                                        : rec ? `${rec.displayStatus || rec.status}${rec.isLate ? " · Late" : ""}${rec.isHalfDay && !rec.isHalfDayLeave ? " · Half Day" : ""}`
                                                             : joiningDate && currentDate < joiningDate
                                                                 ? "Not joined yet"
                                                                 : isWorkInProgress

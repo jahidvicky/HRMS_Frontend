@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
-import { generatePayslipPDF } from "../../utils/payslipPDF";
 import Swal from "sweetalert2";
 
 const DownloadIcon = () => (
@@ -15,17 +14,6 @@ const MONTHS = [
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December"
 ];
-
-const fmt = (n) =>
-    typeof n === "number" ? `₹${n.toLocaleString("en-IN")}` : "—";
-
-/**
- * FIX 2: Compute display net salary for the TABLE.
- * If backend sends netSalary=0 but there are earnings, recalculate.
- */
-const getNetSalary = (p) => p.netSalary ?? 0;
-const getGrossEarning = (p) => p.grossEarnings ?? 0;
-const getDeductions = (p) => p.deductions ?? 0;
 
 const StatusBadge = ({ status }) => {
     const s = status === "paid"
@@ -43,82 +31,19 @@ const StatusBadge = ({ status }) => {
     );
 };
 
-const TaxProjectionCard = ({ tds }) => {
-    if (!tds || !tds.amount || tds.amount <= 0) return null;
-    return (
-        <div className="card" style={{ marginBottom: "1.25rem", borderLeft: "4px solid #6366f1" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "1rem" }}>
-                <div>
-                    <p className="fw-600" style={{ fontSize: "1rem", color: "var(--text-1)" }}>Tax Projection (FY 2025-26)</p>
-                    <p style={{ fontSize: ".75rem", color: "var(--text-3)" }}>Based on your current annual CTC projection</p>
-                </div>
-                <div style={{ textAlign: "right" }}>
-                    <span style={{ background: "#e0e7ff", color: "#4338ca", padding: "2px 8px", borderRadius: "4px", fontSize: ".7rem", fontWeight: 700 }}>
-                        NEW REGIME
-                    </span>
-                </div>
-            </div>
-
-            <div className="grid-stats" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "1rem" }}>
-                <div>
-                    <p style={{ fontSize: ".7rem", color: "var(--text-3)", textTransform: "uppercase", fontWeight: 700 }}>Annual CTC</p>
-                    <p style={{ fontSize: "1.1rem", fontWeight: 700 }}>₹{(tds.annualGross || 0).toLocaleString("en-IN")}</p>
-                </div>
-                <div>
-                    <p style={{ fontSize: ".7rem", color: "var(--text-3)", textTransform: "uppercase", fontWeight: 700 }}>Std. Deduction</p>
-                    <p style={{ fontSize: "1.1rem", fontWeight: 700, color: "var(--danger)" }}>- ₹{(tds.standardDeduction || 0).toLocaleString("en-IN")}</p>
-                </div>
-                <div>
-                    <p style={{ fontSize: ".7rem", color: "var(--text-3)", textTransform: "uppercase", fontWeight: 700 }}>Taxable Income</p>
-                    <p style={{ fontSize: "1.1rem", fontWeight: 700 }}>₹{(tds.taxableIncome || 0).toLocaleString("en-IN")}</p>
-                </div>
-                <div>
-                    <p style={{ fontSize: ".7rem", color: "var(--text-3)", textTransform: "uppercase", fontWeight: 700 }}>Est. Annual Tax</p>
-                    <p style={{ fontSize: "1.1rem", fontWeight: 700, color: "var(--danger)" }}>₹{(tds.annualTax || 0).toLocaleString("en-IN")}</p>
-                </div>
-                <div>
-                    <p style={{ fontSize: ".7rem", color: "var(--text-3)", textTransform: "uppercase", fontWeight: 700 }}>Monthly TDS</p>
-                    <p style={{ fontSize: "1.1rem", fontWeight: 800, color: "#4f46e5" }}>₹{(tds.amount || 0).toLocaleString("en-IN")}</p>
-                </div>
-            </div>
-
-            <div style={{ marginTop: "1.25rem", padding: "10px", background: "var(--surface-2)", borderRadius: "8px", border: "1px solid var(--border)" }}>
-                <p style={{ fontSize: ".75rem", color: "#475569", lineHeight: "1.4" }}>
-                    <strong>Why is tax deducted?</strong> Your projected annual taxable income exceeds the Section 87A rebate threshold under the FY 2025-26 New Tax Regime. Income tax is therefore deducted monthly as TDS. Your effective tax rate is <strong>{tds.effectiveRate || 0}%</strong>.
-                </p>
-            </div>
-        </div>
-    );
-};
-
 const Payroll = () => {
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(true);
     const [dlLoading, setDlLoading] = useState(null);
-
-    const [userExtras, setUserExtras] = useState({
-        bankDetails: null,
-        governmentIds: null,
-        guardianName: null,
-    });
 
     useEffect(() => {
         let cancelled = false;
 
         const fetchAll = async () => {
             try {
-                const [payrollRes, bankRes, govRes] = await Promise.all([
-                    API.get("/payroll/my"),
-                    API.get("/users/me/bank-details").catch(() => null),
-                    API.get("/users/me/government-id").catch(() => null),
-                ]);
+                const payrollRes = await API.get("/payroll/my");
                 if (cancelled) return;
                 setData(payrollRes.data.payrolls || []);
-                setUserExtras({
-                    bankDetails: bankRes?.data?.bankDetails || null,
-                    governmentIds: govRes?.data?.governmentIds || null,
-                    guardianName: null,
-                });
             } catch (err) {
                 console.error(err);
             } finally {
@@ -130,33 +55,44 @@ const Payroll = () => {
         return () => { cancelled = true; };
     }, []);
 
-    // FIX 2: Total earnings uses resolved net salary too
-    const totalEarnings = data.reduce((s, p) => s + getNetSalary(p), 0);
-
     const handleDownload = async (p) => {
         setDlLoading(p._id);
         try {
-            const baseEmp = (p.employee && typeof p.employee === "object") ? p.employee : {};
-            const enrichedEmp = {
-                ...baseEmp,
-                bankDetails: userExtras.bankDetails || baseEmp.bankDetails,
-                governmentIds: userExtras.governmentIds || baseEmp.governmentIds,
-                guardianName: userExtras.guardianName || baseEmp.guardianName,
-            };
-            const enriched = {
-                ...p,
-                employee: enrichedEmp,
-                month: typeof p.month === "number" ? p.month : parseMonthNumber(p.month),
-                year: p.year || new Date().getFullYear(),
-                netSalary: getNetSalary(p),
-            };
-            await generatePayslipPDF(enriched); // make it awaitable
+            const passwordPrompt = await Swal.fire({
+                title: "Payslip password",
+                text: "Enter the unique password sent to your registered email.",
+                input: "password",
+                inputPlaceholder: "Payslip password",
+                inputAttributes: { autocomplete: "current-password", autocapitalize: "off", spellcheck: "false" },
+                showCancelButton: true,
+                confirmButtonText: "Verify and download",
+                confirmButtonColor: "#4f46e5",
+                inputValidator: (value) => value ? undefined : "Enter the password from your email.",
+            });
+            if (!passwordPrompt.isConfirmed) return;
+            const { data: pdf, headers } = await API.post(
+                `/payroll/${p._id}/verify-pdf-password`,
+                { password: passwordPrompt.value },
+                { responseType: "blob" }
+            );
+            const objectUrl = URL.createObjectURL(new Blob([pdf], { type: "application/pdf" }));
+            const downloadLink = document.createElement("a");
+            downloadLink.href = objectUrl;
+            downloadLink.download = headers["content-disposition"]?.match(/filename="?([^";]+)"?/)?.[1] || `Payslip_${p.month}-${p.year}.pdf`;
+            document.body.appendChild(downloadLink);
+            downloadLink.click();
+            downloadLink.remove();
+            window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
         } catch (err) {
             console.error("PDF generation error:", err);
+            let errorMessage = err.response?.data?.message;
+            if (!errorMessage && err.response?.data instanceof Blob) {
+                try { errorMessage = JSON.parse(await err.response.data.text()).message; } catch { /* use the generic message below */ }
+            }
             Swal.fire({
-                icon: "error",
-                title: "Download Failed",
-                text: "Could not generate PDF. Please try again.",
+                icon: err.response?.status === 409 ? "info" : "error",
+                title: err.response?.status === 409 ? "Check your email" : "Download Failed",
+                text: errorMessage || "Could not generate PDF. Please try again.",
                 confirmButtonColor: "#EF4444",
             });
         } finally {
@@ -172,20 +108,12 @@ const Payroll = () => {
             </div>
 
             {!loading && data.length > 0 && (
-                <>
-                    <div className="grid-stats" style={{ marginBottom: "1.25rem" }}>
-                        <div className="stat-card brand">
-                            <p style={{ fontSize: ".8rem", color: "var(--text-3)", marginBottom: ".3rem" }}>Total earned</p>
-                            <p style={{ fontSize: "1.75rem", fontWeight: 700 }}>₹{totalEarnings.toLocaleString("en-IN")}</p>
-                        </div>
-                        <div className="stat-card success">
-                            <p style={{ fontSize: ".8rem", color: "var(--text-3)", marginBottom: ".3rem" }}>Payslips</p>
-                            <p style={{ fontSize: "1.75rem", fontWeight: 700 }}>{data.length}</p>
-                        </div>
+                <div className="grid-stats" style={{ marginBottom: "1.25rem" }}>
+                    <div className="stat-card success">
+                        <p style={{ fontSize: ".8rem", color: "var(--text-3)", marginBottom: ".3rem" }}>Payslips</p>
+                        <p style={{ fontSize: "1.75rem", fontWeight: 700 }}>{data.length}</p>
                     </div>
-
-                    <TaxProjectionCard tds={data[0].statutoryDeductions?.tds} />
-                </>
+                </div>
             )}
 
             <div className="card">
@@ -203,10 +131,7 @@ const Payroll = () => {
                             <thead>
                                 <tr>
                                     <th>Month</th>
-                                    <th>Monthly Salary</th>
                                     <th>Present Days</th>
-                                    <th>Deductions</th>
-                                    <th>Net Salary</th>
                                     <th>Status</th>
                                     <th>Download</th>
                                 </tr>
@@ -215,18 +140,9 @@ const Payroll = () => {
                                 {data.map(p => {
                                     const monthLabel = getMonthLabel(p.month, p.year);
 
-                                    // FIX 1: Show actual monthlySalary from HR
-                                    const monthlySalaryDisplay =
-                                        p.monthlySalary ? fmt(p.monthlySalary) :
-                                            p.basicSalary ? fmt(p.basicSalary) : "—";
-
-                                    // FIX 2: Always show correct net salary
-                                    const displayNetSalary = p.netSalary ?? 0;
-
                                     return (
                                         <tr key={p._id}>
                                             <td style={{ fontWeight: 500, color: "var(--text-1)" }}>{monthLabel}</td>
-                                            <td>{monthlySalaryDisplay}</td>
                                             <td style={{ color: "#16a34a", fontWeight: 600 }}>
                                                 {p.presentDays ?? "—"}
                                                 {p.halfDays > 0 && (
@@ -234,13 +150,6 @@ const Payroll = () => {
                                                         +{p.halfDays}H
                                                     </span>
                                                 )}
-                                            </td>
-                                            <td style={{ color: "var(--danger)" }}>
-                                                {p.deductions > 0 ? `- ₹${p.deductions.toLocaleString("en-IN")}` : "₹0"}
-                                            </td>
-                                            {/* FIX 2: Use resolved net salary, never wrongly ₹0 */}
-                                            <td style={{ fontWeight: 600, color: "var(--success)" }}>
-                                                ₹{displayNetSalary.toLocaleString("en-IN")}
                                             </td>
                                             <td><StatusBadge status={p.status} /></td>
                                             <td>
@@ -282,17 +191,6 @@ function getMonthLabel(month, year) {
         return month;
     }
     return "—";
-}
-
-function parseMonthNumber(month) {
-    if (typeof month === "number") return month;
-    if (typeof month === "string") {
-        const n = parseInt(month);
-        if (!isNaN(n)) return n;
-        const idx = MONTHS.findIndex(m => month.toLowerCase().startsWith(m.toLowerCase()));
-        if (idx !== -1) return idx + 1;
-    }
-    return 1;
 }
 
 export default Payroll;

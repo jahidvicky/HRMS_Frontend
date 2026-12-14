@@ -1,4 +1,4 @@
-import { useEffect, useState, useContext } from "react";
+import { lazy, Suspense, useEffect, useState, useContext } from "react";
 import { AuthContext } from "../../context/AuthContext";
 import EmployeeAvatar from "../../components/common/EmployeeAvatar";
 import {
@@ -20,6 +20,9 @@ import {
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
 import { useNavigate } from "react-router-dom";
+import { canShowBrainBreak } from "../../games/departmentQuest/access";
+
+const BrainBreakSection = lazy(() => import("../../games/departmentQuest/BrainBreakSection"));
 
 const css = `
 .emp-root *, .emp-root *::before, .emp-root *::after { box-sizing: border-box; }
@@ -421,6 +424,16 @@ const EmployeeDashboard = () => {
                         </div>
                     </div>
                 </div>
+
+                {canShowBrainBreak(user) && (
+                    <Suspense fallback={null}>
+                        <BrainBreakSection
+                            employeeKey={user?._id || user?.employeeId || user?.email || "employee"}
+                            department={user?.department}
+                            designation={user?.designation}
+                        />
+                    </Suspense>
+                )}
             </DashboardLayout>
         </>
     );

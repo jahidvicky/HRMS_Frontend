@@ -451,7 +451,7 @@ export const generatePayslipPDF = async (p) => {
     }
 
     <div class="deduct-total">
-      <span>Total Deductions</span>
+      <span>Total Statutory Deductions</span>
       <span>−${fmt(p.totalStatutoryDeductions || 0)}</span>
     </div>
   </div>
