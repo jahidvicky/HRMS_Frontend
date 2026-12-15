@@ -1,6 +1,7 @@
 import { createContext, useState, useEffect } from "react";
 import API from "../services/api";
 import StopwatchLoader from "../components/common/StopwatchLoader";
+import { safeStorage } from "../utils/safeStorage";
 
 export const AuthContext = createContext();
 
@@ -54,7 +55,7 @@ export const AuthProvider = ({ children }) => {
     // ─────────────────────────────────────────────
     useEffect(() => {
 
-        const token = localStorage.getItem("token");
+        const token = safeStorage.getItem("token");
 
         if (token) {
 
@@ -71,8 +72,8 @@ export const AuthProvider = ({ children }) => {
                 })
                 .catch(() => {
 
-                    localStorage.removeItem("token");
-                    localStorage.removeItem("user");
+                    safeStorage.removeItem("token");
+                    safeStorage.removeItem("user");
                 })
                 .finally(() => {
                     setChecking(false);
@@ -89,9 +90,9 @@ export const AuthProvider = ({ children }) => {
     // ─────────────────────────────────────────────
     const login = (data) => {
 
-        localStorage.setItem("token", data.token);
+        safeStorage.setItem("token", data.token);
 
-        localStorage.setItem(
+        safeStorage.setItem(
             "user",
             JSON.stringify(data.user)
         );
@@ -107,7 +108,7 @@ export const AuthProvider = ({ children }) => {
 
     const replaceToken = (token) => {
         if (!token) return;
-        localStorage.setItem("token", token);
+        safeStorage.setItem("token", token);
         sendTokenToAgent(token);
         sendTokenToAgentServer(token);
     };
@@ -117,8 +118,8 @@ export const AuthProvider = ({ children }) => {
     // ─────────────────────────────────────────────
     const logout = async () => {
 
-        localStorage.removeItem("token");
-        localStorage.removeItem("user");
+        safeStorage.removeItem("token");
+        safeStorage.removeItem("user");
 
         setUser(null);
 
@@ -165,7 +166,7 @@ export const AuthProvider = ({ children }) => {
         try {
             const res = await API.get("/auth/me");
             setUser(res.data.user);
-            localStorage.setItem("user", JSON.stringify(res.data.user));
+            safeStorage.setItem("user", JSON.stringify(res.data.user));
         } catch { /* silent */ }
     };
 

@@ -1,4 +1,4 @@
-import { useEffect, useState, useContext } from "react";
+import { lazy, Suspense, useEffect, useState, useContext } from "react";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
 import { useNavigate } from "react-router-dom";
@@ -20,6 +20,9 @@ import {
 } from "react-icons/fa";
 
 import EmployeeAvatar from "../../components/common/EmployeeAvatar";
+import { canShowBrainBreak } from "../../games/departmentQuest/access";
+
+const BrainBreakSection = lazy(() => import("../../games/departmentQuest/BrainBreakSection"));
 
 const css = `
 .tl-root *, .tl-root *::before, .tl-root *::after { box-sizing: border-box; }
@@ -323,6 +326,16 @@ const TLDashboard = () => {
                             </div>
                         </div>
                     </div>
+
+                    {canShowBrainBreak(user) && (
+                        <Suspense fallback={null}>
+                            <BrainBreakSection
+                                employeeKey={user?._id || user?.employeeId || user?.email || "employee"}
+                                department={user?.department}
+                                designation={user?.designation}
+                            />
+                        </Suspense>
+                    )}
 
                     {/* ── TEAM STATS ── */}
                     <p className="tl-section-label">Team Overview</p>

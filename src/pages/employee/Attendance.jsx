@@ -500,44 +500,25 @@ const Attendance = () => {
         : null;
 
 
-    const saveOfflinePunch = (type) => {
-        // FIX #12: wrap localStorage in try/catch — Safari private mode throws QuotaExceededError
-        try {
-            const q = JSON.parse(localStorage.getItem("punchQueue") || "[]");
-            q.push({ type, timestamp: new Date().toISOString() });
-            localStorage.setItem("punchQueue", JSON.stringify(q));
-            Swal.fire({
-                icon: "info",
-                title: "Saved Offline",
-                text: "No internet — punch saved offline. Will sync when reconnected.",
-                confirmButtonColor: "#6366F1",
-                timer: 3000,
-                timerProgressBar: true,
-            });
-        } catch (storageErr) {
-            Swal.fire({
-                icon: "error",
-                title: "Offline Storage Unavailable",
-                text: "Could not save punch offline — your browser has blocked local storage. Please connect to the internet and try again.",
-                confirmButtonColor: "#EF4444",
-            });
-        }
+    const saveOfflinePunch = () => {
+        Swal.fire({
+            icon: "info",
+            title: "Connection required",
+            text: "Reconnect to punch in or out. If you missed a punch, submit an attendance correction for HR review.",
+        });
     };
 
     const syncOfflinePunches = async () => {
         if (!navigator.onLine) return;
-        const q = JSON.parse(localStorage.getItem("punchQueue") || "[]");
+        let q;
+        try { q = JSON.parse(localStorage.getItem("punchQueue") || "[]"); }
+        catch { return; }
         if (!q.length) return;
-        const failed = [];
-        for (const item of q) {
-            try { await API.post(`/attendance/${item.type}`, { isOfflinePunch: true, offlineTimestamp: item.timestamp }); }
-            catch { failed.push(item); }
-        }
-        localStorage.setItem("punchQueue", JSON.stringify(failed));
-        if (!failed.length) localStorage.removeItem("punchQueue");
-        // Use refs — not stale closure values
-        fetchToday();
-        fetchMonthly(viewMonthRef.current, viewYearRef.current);
+        Swal.fire({
+            icon: "info",
+            title: "Previous offline punches",
+            text: "Offline timestamps require HR review. Note the dates and submit attendance corrections.",
+        });
     };
 
 
@@ -675,12 +656,15 @@ const Attendance = () => {
         if (!isConfirmed) return;
 
         try {
-            await API.post("/device-approvals/request", {
+            const response = await API.post("/device-approvals/request", {
                 deviceUUID,
                 productId,
                 ...extra,
                 reason: reason || "",
             });
+            if (response.data.deviceToken && window.hrmsAgent?.setDeviceToken) {
+                await window.hrmsAgent.setDeviceToken(response.data.deviceToken);
+            }
             Swal.fire({
                 icon: "success",
                 title: "Request Sent",
@@ -781,7 +765,8 @@ const Attendance = () => {
         if (!navigator.onLine) { saveOfflinePunch("punch-out"); return; }
         try {
             setLoadingOut(true);
-            await API.post("/attendance/punch-out");
+            const deviceToken = await window.hrmsAgent?.getDeviceToken?.();
+            await API.post("/attendance/punch-out", deviceToken ? { deviceToken } : {});
             await Promise.all([
                 fetchToday(),
                 fetchMonthly(viewMonth, viewYear),

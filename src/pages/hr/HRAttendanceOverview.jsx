@@ -1,5 +1,6 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import API from "../../services/api";
+import socket from "../../socket";
 import { formatRole } from "../../utils/roleFormatter";
 import DashboardLayout from "../../components/layout/DashboardLayout";
 import {
@@ -87,6 +88,7 @@ const fmt12 = (dt) =>
             hour: "2-digit",
             minute: "2-digit",
             hour12: true,
+            timeZone: "Asia/Kolkata",
         })
         : "—";
 
@@ -289,7 +291,7 @@ const HRAttendanceOverview = () => {
     const [dayWiseStatusFilter, setDayWiseStatusFilter] = useState("all");
     const [dayWiseDeptFilter, setDayWiseDeptFilter] = useState("all");
 
-    const fetchData = async () => {
+    const fetchData = useCallback(async () => {
         setLoading(true);
         setData(null);
         try {
@@ -302,7 +304,7 @@ const HRAttendanceOverview = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [viewMonth, viewYear]);
 
     const fetchDayWiseData = async () => {
         setDayWiseLoading(true);
@@ -324,7 +326,12 @@ const HRAttendanceOverview = () => {
         fetchData();
         setFilterDept("all");
         setSearch("");
-    }, [viewMonth, viewYear]);
+    }, [fetchData]);
+
+    useEffect(() => {
+        socket.on("attendance:corrected", fetchData);
+        return () => socket.off("attendance:corrected", fetchData);
+    }, [fetchData]);
 
     useEffect(() => {
         if (tab === "daywise") {

@@ -345,7 +345,7 @@ const DeviceApprovals = () => {
         try {
             await API.post(`/device-approvals/revoke`, {
                 userId: revokeTarget.user?._id,
-                deviceToken: revokeTarget.deviceToken,
+                approvalId: revokeTarget._id,
             });
             setToast({ type: "success", msg: `Device access revoked for ${revokeTarget.user?.name}` });
             setRevokeTarget(null);

@@ -1,71 +1,71 @@
 import { Routes, Route, Navigate } from "react-router-dom";
-import { useContext } from "react";
+import { lazy, Suspense, useContext } from "react";
 import { AuthContext } from "../context/AuthContext";
 import { isOnProbation, getProbationEndDate } from "../utils/probation";
+import StopwatchLoader from "../components/common/StopwatchLoader";
 
 // Auth
-import Login from "../pages/auth/Login";
-import ResetPassword from "../pages/auth/ResetPassword";
+const Login = lazy(() => import("../pages/auth/Login"));
+const ResetPassword = lazy(() => import("../pages/auth/ResetPassword"));
 
 // Common
-import HolidayCalendar from "../components/common/HolidayCalendar";
+const HolidayCalendar = lazy(() => import("../components/common/HolidayCalendar"));
 
 // Employee pages
-import EmployeeDashboard from "../pages/employee/Dashboard";
-import Attendance from "../pages/employee/Attendance";
-import Leave from "../pages/employee/Leave";
-import Payroll from "../pages/employee/Payroll";
-import Profile from "../pages/employee/Profile";
-import Tasks from "../pages/employee/Tasks";
-import Helpdesk from "../pages/employee/Helpdesk";
-import Announcements from "../pages/employee/Announcements";
-import MyAssets from "../pages/employee/MyAssets";
-
-import SalesReports from "../pages/employee/SalesReports"
-import DailyReports from "../pages/employee/DailyReports";
+const EmployeeDashboard = lazy(() => import("../pages/employee/Dashboard"));
+const Attendance = lazy(() => import("../pages/employee/Attendance"));
+const Leave = lazy(() => import("../pages/employee/Leave"));
+const Payroll = lazy(() => import("../pages/employee/Payroll"));
+const Profile = lazy(() => import("../pages/employee/Profile"));
+const Tasks = lazy(() => import("../pages/employee/Tasks"));
+const Helpdesk = lazy(() => import("../pages/employee/Helpdesk"));
+const Announcements = lazy(() => import("../pages/employee/Announcements"));
+const MyAssets = lazy(() => import("../pages/employee/MyAssets"));
+const SalesReports = lazy(() => import("../pages/employee/SalesReports"));
+const DailyReports = lazy(() => import("../pages/employee/DailyReports"));
 
 // TL pages
-import TLDashboard from "../pages/teamLeader/Tldashboard"; // NEW
+const TLDashboard = lazy(() => import("../pages/teamLeader/Tldashboard"));
 
 // HR pages
-import HRDashboard from "../pages/hr/Dashboard";
-import Employees from "../pages/hr/Employees";
-import LeaveApproval from "../pages/hr/LeaveApproval";
-import PayrollMgmt from "../pages/hr/PayrollMgmt";
-import PayrollSettings from "../pages/hr/PayrollSettings";
-import HRHoliday from "../pages/hr/Holiday";
-import AnnouncementsPage from "../pages/hr/AnnouncementsPage";
-import AttendanceCorrectionRequest from "../pages/employee/AttendanceCorrectionRequest";
-import AttendanceCorrectionApproval from "../pages/hr/AttendanceCorrectionApproval";
-import HRHelpdesk from "../pages/hr/HRHelpdesk";
-import TeamAttendance from "../pages/teamLeader/TeamAttendance";
-import HRAttendanceOverview from "../pages/hr/HRAttendanceOverview";
-import PublicProfile from "../pages/employee/PublicProfile";
-import ScanLogsPage from "../components/scanner/ScanLogsPage";
-import ManagerDashboard from "../pages/manager/ManagerDashboard";
-import ManagerTasks from "../pages/manager/ManagerTasks";
-import EmployeeLeaves from "../pages/hr/EmployeeLeaves";
-import Celebrations from "../components/common/Celebrations";
-import ManagerSalesReports from "../pages/manager/ManagerSalesReports";
-import ManagerDailyReport from "../pages/manager/ManagerDailyReport";
-import BDESalesReport from "../pages/bde-bdm/BDESalesReport";
-import AssetManagement from "../pages/hr/AssetManagement";
-import PolicyManagement from "../pages/hr/PolicyManagement";
-import ActivityMonitor from "../pages/hr/ActivityMonitor";
-import Policies from "../pages/employee/Policies";
-import ArchivedEmployees from "../pages/hr/ArchivedEmployees";
-import TerminatedEmployees from "../pages/hr/TerminatedEmployees";
+const HRDashboard = lazy(() => import("../pages/hr/Dashboard"));
+const Employees = lazy(() => import("../pages/hr/Employees"));
+const LeaveApproval = lazy(() => import("../pages/hr/LeaveApproval"));
+const PayrollMgmt = lazy(() => import("../pages/hr/PayrollMgmt"));
+const PayrollSettings = lazy(() => import("../pages/hr/PayrollSettings"));
+const HRHoliday = lazy(() => import("../pages/hr/Holiday"));
+const AnnouncementsPage = lazy(() => import("../pages/hr/AnnouncementsPage"));
+const AttendanceCorrectionRequest = lazy(() => import("../pages/employee/AttendanceCorrectionRequest"));
+const AttendanceCorrectionApproval = lazy(() => import("../pages/hr/AttendanceCorrectionApproval"));
+const HRHelpdesk = lazy(() => import("../pages/hr/HRHelpdesk"));
+const TeamAttendance = lazy(() => import("../pages/teamLeader/TeamAttendance"));
+const HRAttendanceOverview = lazy(() => import("../pages/hr/HRAttendanceOverview"));
+const PublicProfile = lazy(() => import("../pages/employee/PublicProfile"));
+const ScanLogsPage = lazy(() => import("../components/scanner/ScanLogsPage"));
+const ManagerDashboard = lazy(() => import("../pages/manager/ManagerDashboard"));
+const ManagerTasks = lazy(() => import("../pages/manager/ManagerTasks"));
+const EmployeeLeaves = lazy(() => import("../pages/hr/EmployeeLeaves"));
+const Celebrations = lazy(() => import("../components/common/Celebrations"));
+const ManagerSalesReports = lazy(() => import("../pages/manager/ManagerSalesReports"));
+const ManagerDailyReport = lazy(() => import("../pages/manager/ManagerDailyReport"));
+const BDESalesReport = lazy(() => import("../pages/bde-bdm/BDESalesReport"));
+const AssetManagement = lazy(() => import("../pages/hr/AssetManagement"));
+const PolicyManagement = lazy(() => import("../pages/hr/PolicyManagement"));
+const ActivityMonitor = lazy(() => import("../pages/hr/ActivityMonitor"));
+const Policies = lazy(() => import("../pages/employee/Policies"));
+const ArchivedEmployees = lazy(() => import("../pages/hr/ArchivedEmployees"));
+const TerminatedEmployees = lazy(() => import("../pages/hr/TerminatedEmployees"));
 
 //------------------------Advance Sales --------------------------------------//
-import SalesIntelligence from '../../pages/SalesIntelligence'
-import EmployeeHistory from "../pages/hr/EmployeeHistory";
-import DeviceApprovals from "../pages/hr/DeviceApprovals";
+const SalesIntelligence = lazy(() => import("../../pages/SalesIntelligence"));
+const EmployeeHistory = lazy(() => import("../pages/hr/EmployeeHistory"));
+const DeviceApprovals = lazy(() => import("../pages/hr/DeviceApprovals"));
 
 
 
 //------------------------Super Admin --------------------------------------//
 
-import SuperAdminDashboard from "../pages/superAdmin/SuperAdminDashboard";
+const SuperAdminDashboard = lazy(() => import("../pages/superAdmin/SuperAdminDashboard"));
 
 
 
@@ -142,6 +142,7 @@ const RoleRedirect = () => {
     return <Navigate to="/employee" replace />;
 };
 const AppRoutes = () => (
+    <Suspense fallback={<StopwatchLoader />}>
     <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/reset-password" element={<ResetPassword />} />
@@ -305,6 +306,7 @@ const AppRoutes = () => (
         {/* Catch-all */}
         <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
+    </Suspense>
 );
 
 export default AppRoutes;

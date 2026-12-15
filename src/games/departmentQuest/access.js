@@ -1,2 +1,2 @@
-export const canShowBrainBreak = (user) => user?.role === "employee";
+export const canShowBrainBreak = (user) => ["employee", "tl"].includes(user?.role);
 

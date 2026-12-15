@@ -565,7 +565,12 @@ export default function Profile() {
 
     /* ── personal save (now includes maritalStatus + nationality) ── */
     const handleSelfSave = async (e) => {
-        e.preventDefault(); setSelfLoading(true); setSelfMsg(null);
+        e.preventDefault(); setSelfMsg(null);
+        if (selfForm.phone && !/^\d{10}$/.test(selfForm.phone)) {
+            setSelfMsg({ type: "error", text: "Enter a valid 10-digit mobile number." });
+            return;
+        }
+        setSelfLoading(true);
         try {
             const payload = {
                 phone: selfForm.phone,
@@ -988,8 +993,7 @@ export default function Profile() {
                     <div className="pf-grid-2" style={g2}>
                         <div>
                             <Label>Phone Number</Label>
-                            <Input placeholder="10-digit number" value={selfForm.phone} maxLength={10} inputMode="numeric"
-                                readOnly
+                            <Input type="tel" autoComplete="tel" placeholder="10-digit number" value={selfForm.phone} maxLength={10} inputMode="numeric"
                                 onChange={e => setSelfForm(p => ({ ...p, phone: e.target.value.replace(/\D/g, "") }))} />
                         </div>
                         <div>

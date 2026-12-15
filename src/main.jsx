@@ -5,6 +5,7 @@ import App from './App.jsx'
 import { AuthProvider } from "./context/AuthContext.jsx";
 import { BrowserRouter } from 'react-router-dom';
 import { NotificationDotProvider } from "./components/common/NotificationDot.jsx";
+import AppErrorBoundary from "./components/common/AppErrorBoundary.jsx";
 
 // 🔥 ADD THESE
 import { ToastContainer } from "react-toastify";
@@ -15,7 +16,7 @@ createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <AuthProvider>
         <NotificationDotProvider>
-          <App />
+          <AppErrorBoundary><App /></AppErrorBoundary>
 
           {/* 🔔 GLOBAL TOAST CONTAINER */}
           <ToastContainer

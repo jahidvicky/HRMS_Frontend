@@ -51,13 +51,26 @@ const Login = () => {
         setLoading(true);
 
         try {
+            let device = {};
+            if (window.hrmsAgent?.getDeviceInfo && window.hrmsAgent?.getDeviceToken) {
+                try {
+                    const info = await window.hrmsAgent.getDeviceInfo();
+                    const deviceToken = await window.hrmsAgent.getDeviceToken();
+                    device = { ...info, deviceToken };
+                } catch { /* Browser login remains available. */ }
+            }
             const res = await API.post(
                 "/auth/login",
                 {
                     email: form.email.trim().toLowerCase(),
                     password: form.password,
+                    ...device,
                 }
             );
+
+            if (res.data.deviceToken && window.hrmsAgent?.setDeviceToken) {
+                await window.hrmsAgent.setDeviceToken(res.data.deviceToken).catch(() => {});
+            }
 
             login(res.data);
 

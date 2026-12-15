@@ -1,4 +1,5 @@
 import axios from "axios";
+import { safeStorage } from "../utils/safeStorage";
 
 export const BASE_URL = "https://hrmsback.digitalwebguider.com";
 // export const BASE_URL = "http://localhost:5000";
@@ -12,7 +13,7 @@ const API = axios.create({
 });
 
 API.interceptors.request.use((req) => {
-    const token = localStorage.getItem("token");
+    const token = safeStorage.getItem("token");
 
     if (token) {
         req.headers.Authorization = `Bearer ${token}`;

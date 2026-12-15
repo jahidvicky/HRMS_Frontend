@@ -1,13 +1,14 @@
 import { useState, useCallback, useEffect } from "react";
 import Sidebar from "./Sidebar";
 import Navbar from "./Navbar";
+import { safeStorage } from "../../utils/safeStorage";
 
 const DashboardLayout = ({ children }) => {
     const [sidebarOpen, setSidebarOpen] = useState(false);
 
     // Load collapsed state from localStorage or default to false (expanded)
     const [collapsed, setCollapsed] = useState(() => {
-        const saved = localStorage.getItem('sidebar-collapsed');
+        const saved = safeStorage.getItem('sidebar-collapsed');
         return saved === 'true';
     });
 
@@ -17,7 +18,7 @@ const DashboardLayout = ({ children }) => {
     const toggleCollapse = useCallback(() => {
         setCollapsed(prev => {
             const newState = !prev;
-            localStorage.setItem('sidebar-collapsed', newState);
+            safeStorage.setItem('sidebar-collapsed', newState);
             return newState;
         });
     }, []);
