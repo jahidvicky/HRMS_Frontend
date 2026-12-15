@@ -339,6 +339,10 @@ export default function Profile() {
     const [avatarLoading, setAvatarLoading] = useState(false);
     const [avatarMsg, setAvatarMsg] = useState(null);
 
+    useEffect(() => {
+        setAvatarPreview(toUrl(user?.avatar || "") || null);
+    }, [user?.avatar]);
+
     const stripCountryCode = (phone) => {
         if (!phone) return "";
         const s = phone.toString().replace(/\D/g, "");
@@ -513,19 +517,23 @@ export default function Profile() {
             });
             return;
         }
-        setAvatarPreview(URL.createObjectURL(file));
+        const previewUrl = URL.createObjectURL(file);
+        setAvatarPreview(previewUrl);
+        const input = e.target;
         setAvatarLoading(true); setAvatarMsg(null);
         try {
             const fd = new FormData(); fd.append("avatar", file);
             const { data } = await API.post("/users/me/avatar", fd);
             setAvatarPreview(toUrl(data.avatarUrl));
-            if (refreshUser) refreshUser();
+            setUser(previous => previous ? { ...previous, avatar: data.avatarUrl } : previous);
+            if (refreshUser) await refreshUser();
             setAvatarMsg({ type: "success", text: "Photo updated!" });
         } catch (err) {
             setAvatarMsg({ type: "error", text: err?.response?.data?.message || "Upload failed." });
             setAvatarPreview(getAvatarSrc());
         } finally {
-            setAvatarLoading(false); e.target.value = "";
+            URL.revokeObjectURL(previewUrl);
+            setAvatarLoading(false); input.value = "";
         }
     };
 
@@ -556,7 +564,8 @@ export default function Profile() {
         try {
             const { data } = await API.put("/users/me/profile", { avatar: "" });
             setAvatarPreview(null);
-            if (refreshUser) refreshUser();
+            setUser(previous => previous ? { ...previous, avatar: "" } : previous);
+            if (refreshUser) await refreshUser();
             setAvatarMsg({ type: "success", text: "Photo removed." });
         } catch (err) {
             setAvatarMsg({ type: "error", text: err?.response?.data?.message || "Could not remove." });
