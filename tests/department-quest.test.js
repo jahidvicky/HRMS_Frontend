@@ -78,7 +78,7 @@ test("quiz progress and daily help are persisted per authenticated employee", as
     assert.match(controller, /session\.hintUsedCount\s*\+=\s*1/);
     assert.match(controller, /session\.wrongCount\s*\+=\s*1/);
     assert.match(controller, /session\.correctCount\s*\+=\s*1/);
-    assert.match(routes, /allowRoles\("employee"\)/);
+    assert.match(routes, /allowRoles\("employee",\s*"tl"\)/);
     assert.match(hook, /API\.get\("\/department-quest\/today"\)/);
     assert.match(hook, /API\.post\("\/department-quest\/answer"/);
     assert.match(hook, /API\.post\("\/department-quest\/hint"/);
@@ -91,16 +91,26 @@ test("quiz progress and daily help are persisted per authenticated employee", as
     assert.match(app, /app\.use\("\/api\/department-quest", departmentQuizRoutes\)/);
 });
 
-test("game visibility is employee-only, lazy-loaded, and current dashboard placement is retained", async () => {
+test("only employees and team leaders see the lazy-loaded game on their dashboards", async () => {
     assert.equal(canShowBrainBreak({ role: "employee" }), true);
-    for (const role of ["hr", "tl", "manager", "superadmin"]) assert.equal(canShowBrainBreak({ role }), false);
-    const [dashboard, section, styles] = await Promise.all([
+    assert.equal(canShowBrainBreak({ role: "tl" }), true);
+    for (const role of ["hr", "hr manager", "manager", "admin", "superadmin", "unknown", undefined]) {
+        assert.equal(canShowBrainBreak({ role }), false);
+    }
+    assert.equal(canShowBrainBreak(null), false);
+    const [dashboard, tlDashboard, section, styles] = await Promise.all([
         readFile(new URL("../src/pages/employee/Dashboard.jsx", import.meta.url), "utf8"),
+        readFile(new URL("../src/pages/teamLeader/Tldashboard.jsx", import.meta.url), "utf8"),
         readFile(new URL("../src/games/departmentQuest/BrainBreakSection.jsx", import.meta.url), "utf8"),
         readFile(new URL("../src/games/departmentQuest/departmentQuest.css", import.meta.url), "utf8"),
     ]);
     assert.match(dashboard, /canShowBrainBreak\(user\)/);
     assert.match(dashboard, /Today's Timeline/);
+    for (const source of [dashboard, tlDashboard]) {
+        assert.match(source, /lazy\(\(\) => import\("\.\.\/\.\.\/games\/departmentQuest\/BrainBreakSection"\)\)/);
+        assert.match(source, /canShowBrainBreak\(user\) && \(/);
+        assert.match(source, /<Suspense fallback=\{null\}>\s*<BrainBreakSection/);
+    }
     assert.match(section, /lazy\(\(\) => import\("\.\/DepartmentQuestModal\.jsx"\)\)/);
     assert.match(styles, /prefers-reduced-motion:reduce/);
 });
