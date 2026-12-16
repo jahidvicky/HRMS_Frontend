@@ -1,8 +1,9 @@
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useContext } from "react";
 import API from "../../services/api";
 import socket from "../../socket";
 import { formatRole } from "../../utils/roleFormatter";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import { AuthContext } from "../../context/AuthContext";
 import {
     HiOutlineUsers,
     HiOutlineCheckCircle,
@@ -28,6 +29,7 @@ import StopwatchLoader from "../../components/common/StopwatchLoader";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import Swal from "sweetalert2";
 
 // ─────────────────────────────────────────────
 //  Constants
@@ -269,6 +271,8 @@ const OvCard = ({ label, value, color, Icon, onClick }) => (
 //  Main Component
 // ─────────────────────────────────────────────
 const HRAttendanceOverview = () => {
+    const { user } = useContext(AuthContext);
+    const canManageMissingPunches = user?.role === "hr";
     const now = new Date();
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -290,6 +294,11 @@ const HRAttendanceOverview = () => {
     const [dayWiseSearch, setDayWiseSearch] = useState("");
     const [dayWiseStatusFilter, setDayWiseStatusFilter] = useState("all");
     const [dayWiseDeptFilter, setDayWiseDeptFilter] = useState("all");
+    const [recentMissingPunches, setRecentMissingPunches] = useState([]);
+    const [missingPunchLoading, setMissingPunchLoading] = useState(false);
+    const [missingPunchError, setMissingPunchError] = useState("");
+    const [manualPunchValues, setManualPunchValues] = useState({});
+    const [savingManualPunch, setSavingManualPunch] = useState("");
 
     const fetchData = useCallback(async () => {
         setLoading(true);
@@ -322,6 +331,51 @@ const HRAttendanceOverview = () => {
         }
     };
 
+    const fetchRecentMissingPunches = useCallback(async () => {
+        setMissingPunchLoading(true);
+        setMissingPunchError("");
+        try {
+            const res = await API.get("/attendance-corrections/hr-missed-punches");
+            setRecentMissingPunches(res.data.punches || []);
+        } catch (err) {
+            console.error("Recent missing punch list failed:", err);
+            setRecentMissingPunches([]);
+            setMissingPunchError(err.response?.data?.message || "Could not load missing punches. Refresh and try again.");
+        } finally {
+            setMissingPunchLoading(false);
+        }
+    }, []);
+
+    const submitManualPunch = async (entry) => {
+        const key = `${entry.userId}_${entry.date}_${entry.action}`;
+        const values = manualPunchValues[key] || {};
+        if (!values.time || !values.reason?.trim()) {
+            await Swal.fire({ icon: "warning", title: "Time and reason required", text: "Enter the employee's actual missed punch time and an audit reason." });
+            return;
+        }
+        setSavingManualPunch(key);
+        try {
+            await API.post("/attendance-corrections/hr-manual-punch", {
+                userId: entry.userId,
+                date: entry.date,
+                action: entry.action,
+                time: values.time,
+                reason: values.reason.trim(),
+            });
+            setManualPunchValues(current => {
+                const next = { ...current };
+                delete next[key];
+                return next;
+            });
+            await Promise.all([fetchRecentMissingPunches(), fetchData()]);
+            await Swal.fire({ icon: "success", title: "Attendance updated", text: "The missed punch was recorded and attendance was recalculated." });
+        } catch (err) {
+            await Swal.fire({ icon: "error", title: "Could not update attendance", text: err.response?.data?.message || "Refresh the list and try again." });
+        } finally {
+            setSavingManualPunch("");
+        }
+    };
+
     useEffect(() => {
         fetchData();
         setFilterDept("all");
@@ -329,9 +383,13 @@ const HRAttendanceOverview = () => {
     }, [fetchData]);
 
     useEffect(() => {
-        socket.on("attendance:corrected", fetchData);
-        return () => socket.off("attendance:corrected", fetchData);
-    }, [fetchData]);
+        const refreshAttendance = () => {
+            fetchData();
+            if (canManageMissingPunches && tab === "missed") fetchRecentMissingPunches();
+        };
+        socket.on("attendance:corrected", refreshAttendance);
+        return () => socket.off("attendance:corrected", refreshAttendance);
+    }, [fetchData, fetchRecentMissingPunches, tab, canManageMissingPunches]);
 
     useEffect(() => {
         if (tab === "daywise") {
@@ -458,6 +516,13 @@ const HRAttendanceOverview = () => {
                 .hr-table tbody tr:hover { background: var(--surface-3); }
                 .hr-table tbody tr:last-child td { border-bottom: none; }
                 .hr-chip { display: inline-flex; align-items: center; gap: 4px; font-family: 'DM Mono',monospace; font-size: .73rem; background: var(--surface-3); padding: 3px 8px; border-radius: 5px; color: var(--text-1); }
+                .hr-missed-punch-card { display: grid; grid-template-columns: minmax(180px,1.2fr) minmax(120px,.7fr) minmax(130px,.8fr) minmax(170px,1fr) minmax(220px,1.5fr) auto; gap: 10px; align-items: end; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); margin-bottom: 10px; }
+                .hr-missed-punch-card label { display: grid; gap: 5px; color: var(--text-2); font-size: .7rem; font-weight: 700; }
+                .hr-missed-punch-card input { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text-1); font: inherit; }
+                .hr-missed-punch-save { min-height: 38px; padding: 8px 14px; border: 0; border-radius: 8px; background: var(--brand); color: white; font-weight: 700; cursor: pointer; white-space: nowrap; }
+                .hr-missed-punch-save:disabled { opacity: .55; cursor: wait; }
+                @media(max-width:900px) { .hr-missed-punch-card { grid-template-columns: repeat(2,minmax(0,1fr)); } .hr-missed-punch-card .missing-person { grid-column: 1 / -1; } .hr-missed-punch-save { grid-column: 1 / -1; } }
+                @media(max-width:520px) { .hr-missed-punch-card { grid-template-columns: 1fr; } .hr-missed-punch-card .missing-person, .hr-missed-punch-save { grid-column: auto; } }
                 .hr-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
                 .hr-filters-search { flex: 1; min-width: 200px; max-width: 300px; padding: 8px 14px 8px 36px; border: 1.5px solid var(--border); border-radius: 9px; font-size: .82rem; font-family:'DM Sans',sans-serif; outline: none; transition: border-color .15s; color: var(--text-1); background: var(--surface); }
                 .hr-filters-search:focus { border-color: #6366F1; }
@@ -780,6 +845,16 @@ const HRAttendanceOverview = () => {
                         <HiOutlineClock size={14} />
                         Today's Status
                     </button>
+                    {canManageMissingPunches && <button
+                        className={`hr-tab ${tab === "missed" ? "active" : ""}`}
+                        onClick={() => {
+                            setTab("missed");
+                            fetchRecentMissingPunches();
+                        }}
+                    >
+                        <HiOutlineExclamationCircle size={14} />
+                        Missed Punches (5 Days)
+                    </button>}
                     <button
                         className={`hr-tab ${tab === "daywise" ? "active" : ""}`}
                         onClick={() => setTab("daywise")}
@@ -802,6 +877,39 @@ const HRAttendanceOverview = () => {
                         Leave Schedule
                     </button>
                 </div>
+
+                {canManageMissingPunches && tab === "missed" && (
+                    <section style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: 18 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start", marginBottom: 14, flexWrap: "wrap" }}>
+                            <div>
+                                <h2 style={{ color: "var(--text-1)", fontSize: "1rem", marginBottom: 4 }}>Missing employee punches</h2>
+                                <p style={{ color: "var(--text-2)", fontSize: ".78rem" }}>Only missing punches from today and the previous four calendar days are listed. Enter the actual time and a reason; completed punches cannot be changed here.</p>
+                            </div>
+                            <button className="hr-missed-punch-save" disabled={missingPunchLoading} onClick={fetchRecentMissingPunches}>Refresh</button>
+                        </div>
+                        {missingPunchLoading ? <StopwatchLoader /> : missingPunchError ? (
+                            <div role="alert" style={{ padding: 20, textAlign: "center", color: "var(--danger)" }}>{missingPunchError}</div>
+                        ) : recentMissingPunches.length === 0 ? (
+                            <div style={{ padding: 32, textAlign: "center", color: "var(--text-2)" }}>No missing employee punches need action.</div>
+                        ) : recentMissingPunches.map(entry => {
+                            const key = `${entry.userId}_${entry.date}_${entry.action}`;
+                            const values = manualPunchValues[key] || {};
+                            return (
+                                <div className="hr-missed-punch-card" key={key}>
+                                    <div className="missing-person">
+                                        <strong style={{ color: "var(--text-1)", display: "block", fontSize: ".84rem" }}>{entry.name}</strong>
+                                        <span style={{ color: "var(--text-2)", fontSize: ".72rem" }}>{entry.employeeId} · {entry.department || "—"} · {formatRole(entry.role)}</span>
+                                    </div>
+                                    <div><span style={{ display: "block", color: "var(--text-2)", fontSize: ".68rem", fontWeight: 700 }}>DATE</span><strong style={{ color: "var(--text-1)", fontSize: ".8rem" }}>{new Date(`${entry.date}T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</strong></div>
+                                    <div><span style={{ display: "block", color: "var(--text-2)", fontSize: ".68rem", fontWeight: 700 }}>MISSING</span><strong style={{ color: "var(--warn)", fontSize: ".8rem" }}>{entry.action === "punch_in" ? "Punch In" : "Punch Out"}</strong></div>
+                                    <label>Actual time<input type="time" value={values.time || ""} onChange={e => setManualPunchValues(current => ({ ...current, [key]: { ...current[key], time: e.target.value } }))} /></label>
+                                    <label>Reason for HR entry<input type="text" maxLength={300} placeholder="Add an audit reason" value={values.reason || ""} onChange={e => setManualPunchValues(current => ({ ...current, [key]: { ...current[key], reason: e.target.value } }))} /></label>
+                                    <button className="hr-missed-punch-save" disabled={savingManualPunch === key} onClick={() => submitManualPunch(entry)}>{savingManualPunch === key ? "Saving…" : `Record ${entry.action === "punch_in" ? "Punch In" : "Punch Out"}`}</button>
+                                </div>
+                            );
+                        })}
+                    </section>
+                )}
 
                 {/* ─────────────────────────────────────────────
                      TODAY TAB

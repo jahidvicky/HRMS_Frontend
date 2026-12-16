@@ -351,7 +351,6 @@ const FormFields = ({ form, onChange }) => {
                 </div>
             )}
 
-            {form._isAdd && (
                 <div className="form-group" style={{ margin: 0 }}>
                     <label className="form-label" style={{ color: "var(--text-1)", fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -409,8 +408,6 @@ const FormFields = ({ form, onChange }) => {
                         }
                     </span>
                 </div>
-            )}
-
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: ".75rem" }} className="resp-grid-2">
                 <div className="form-group" style={{ margin: 0 }}>
                     <label className="form-label" style={{ color: "var(--text-1)", fontWeight: 600 }}>Date Of Birth</label>
@@ -2127,6 +2124,7 @@ const Employees = () => {
             designation: emp.designation || "",
             maritalStatus: emp.maritalStatus || "",
             nationality: emp.nationality || "",
+            phone: emp.phone ? (String(emp.phone).length === 10 ? "91" + emp.phone : String(emp.phone)) : "",
             dob: emp.dob ? emp.dob.slice(0, 10) : "",
             joiningDate: emp.joiningDate ? emp.joiningDate.slice(0, 10) : "",
             _isAdd: false,
@@ -2247,6 +2245,7 @@ const Employees = () => {
                 password: form.password,
                 department: form.department || null, designation: form.designation || "",
                 dob: form.dob || undefined,
+                phone: form.phone || undefined,
                 joiningDate: form.joiningDate || undefined,
                 maritalStatus: form.maritalStatus || undefined, nationality: form.nationality || undefined,
                 salary: (["employee", "tl", "hr"].includes(role))
@@ -2300,6 +2299,7 @@ const Employees = () => {
                 password: form.password,
                 department: form.department || null, designation: form.designation || "",
                 dob: form.dob || undefined,
+                phone: form.phone || undefined,
                 joiningDate: form.joiningDate || undefined,
                 maritalStatus: form.maritalStatus || undefined, nationality: form.nationality || undefined,
                 salary: (["employee", "tl", "hr"].includes(form.role)) ? { monthly: Number(form.monthlySalary), perDay: Number(form.monthlySalary) / daysInMonth } : undefined,

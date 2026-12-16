@@ -347,6 +347,7 @@ body {
     left: 0;
     width: var(--sidebar-w);
     height: 100vh;
+    height: 100dvh;
     background: var(--surface);
     border-right: 1px solid var(--border);
     display: flex;
@@ -664,6 +665,7 @@ body {
     margin-left: var(--sidebar-w);
     margin-top: var(--nav-h);
     min-height: calc(100vh - var(--nav-h));
+    min-height: calc(100dvh - var(--nav-h));
     padding: 1.75rem;
     transition: margin-left var(--sidebar-transition);
 }

@@ -326,8 +326,7 @@ const isWeekend = (date) => {
     return day === 0 || day === 6;
 };
 
-const OFFICE_LAT = 28.615965009689685;
-const OFFICE_LNG = 77.37918363418639;
+const isMobileBrowser = typeof navigator !== "undefined" && /android|iphone|ipad|ipod|opera mini|iemobile|mobile/i.test(navigator.userAgent || "");
 
 const Attendance = () => {
     const now = new Date();
@@ -345,7 +344,6 @@ const Attendance = () => {
     const viewMonthRef = useRef(now.getMonth() + 1);
     const viewYearRef = useRef(now.getFullYear());
     const mountedRef = useRef(true);
-    const cachedGPSRef = useRef(null);
     useEffect(() => {
         mountedRef.current = true;
         return () => { mountedRef.current = false; };
@@ -530,22 +528,6 @@ const Attendance = () => {
             Notification.requestPermission();
         }
 
-        // Pre-warm GPS silently so it's ready when user hits Punch In
-        if (navigator.geolocation) {
-            navigator.geolocation.getCurrentPosition(
-                ({ coords }) => {
-                    cachedGPSRef.current = {
-                        lat: coords.latitude,
-                        lng: coords.longitude,
-                        accuracy: coords.accuracy,
-                        ts: Date.now(),
-                    };
-                },
-                () => { },
-                { enableHighAccuracy: false, timeout: 5000, maximumAge: 120000 }
-            );
-        }
-
         window.addEventListener("online", syncOfflinePunches);
 
         const onFocus = () => {
@@ -605,15 +587,10 @@ const Attendance = () => {
     const getGPS = () => new Promise((resolve) => {
         if (!navigator.geolocation) return resolve({ lat: null, lng: null, accuracy: null });
 
-        // Use cached result if under 2 minutes old
-        if (cachedGPSRef.current && Date.now() - cachedGPSRef.current.ts < 120_000) {
-            return resolve(cachedGPSRef.current);
-        }
-
         const timer = setTimeout(() => {
             console.warn("GPS timed out");
             resolve({ lat: null, lng: null, accuracy: null });
-        }, 3000);
+        }, 8500);
 
         navigator.geolocation.getCurrentPosition(
             ({ coords }) => {
@@ -625,7 +602,7 @@ const Attendance = () => {
                 console.warn("GPS error:", err.message);
                 resolve({ lat: null, lng: null, accuracy: null });
             },
-            { enableHighAccuracy: false, timeout: 2800, maximumAge: 120000 }
+            { enableHighAccuracy: isMobileBrowser, timeout: 8000, maximumAge: 30000 }
         );
     });
 
@@ -766,7 +743,13 @@ const Attendance = () => {
         try {
             setLoadingOut(true);
             const deviceToken = await window.hrmsAgent?.getDeviceToken?.();
-            await API.post("/attendance/punch-out", deviceToken ? { deviceToken } : {});
+            const location = isMobileBrowser ? await getGPS() : null;
+            await API.post("/attendance/punch-out", {
+                ...(deviceToken ? { deviceToken } : {}),
+                ...(location?.lat != null && location?.lng != null
+                    ? { lat: location.lat, lng: location.lng, accuracy: location.accuracy }
+                    : {}),
+            });
             await Promise.all([
                 fetchToday(),
                 fetchMonthly(viewMonth, viewYear),
@@ -1111,6 +1094,12 @@ const Attendance = () => {
                                         : <><Icon d={icons.logout} size={15} />{navigator.onLine ? "Punch Out" : "Punch Out (Offline)"}</>}
                                 </button>
                             </div>
+
+                            {isMobileBrowser && (
+                                <span style={{ color: "#CBD5E1", fontSize: ".72rem", lineHeight: 1.4 }}>
+                                    Mobile punch requires precise location within 150 m of the office. Allow location access in your browser.
+                                </span>
+                            )}
 
                             {/* Notification-blocked warning */}
                             {"Notification" in window && Notification.permission === "denied" && (

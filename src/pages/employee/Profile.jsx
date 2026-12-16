@@ -366,6 +366,25 @@ export default function Profile() {
         emergencyContactRelation: user?.emergencyContact?.relation || "",
     });
 
+    // Refresh editable profile fields when the authenticated record changes.
+    useEffect(() => {
+        if (!user?._id) return;
+        setSelfForm(previous => ({
+            ...previous,
+            name: user.name || "",
+            email: user.email || "",
+            phone: stripCountryCode(user.phone),
+            dob: user.dob ? user.dob.slice(0, 10) : "",
+            maritalStatus: user.maritalStatus || "",
+            nationality: user.nationality || "Indian",
+            guardianName: user.guardianName || "",
+            bloodGroup: user.bloodGroup || "",
+            emergencyContactName: user.emergencyContact?.name || "",
+            emergencyContactPhone: user.emergencyContact?.phone || "",
+            emergencyContactRelation: user.emergencyContact?.relation || "",
+        }));
+    }, [user]);
+
     const [selfMsg, setSelfMsg] = useState(null);
     const [selfLoading, setSelfLoading] = useState(false);
 
