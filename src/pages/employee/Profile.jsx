@@ -576,6 +576,29 @@ export default function Profile() {
         }
     };
 
+    const openSupportingDocument = async (type, otherId = null) => {
+        // Open a tab synchronously from the click, then fetch a newly signed
+        // private URL so a token from the initial profile load cannot expire.
+        const preview = window.open("about:blank", "_blank");
+        if (!preview) {
+            await Swal.fire({ icon: "warning", title: "Pop-up blocked", text: "Allow pop-ups for HRMS, then click View again." });
+            return;
+        }
+        try {
+            const { data } = await API.get("/users/me/documents");
+            const freshDocs = data.documents || {};
+            const document = otherId
+                ? (freshDocs.others || []).find(item => item._id === otherId)
+                : freshDocs[type];
+            if (!document?.url) throw new Error("This document is no longer available. Refresh your profile and try again.");
+            setDocs(freshDocs);
+            preview.location.replace(toUrl(document.url));
+        } catch (err) {
+            preview.close();
+            await Swal.fire({ icon: "error", title: "Could not open document", text: err.response?.data?.message || err.message || "Please refresh your profile and try again." });
+        }
+    };
+
 
 
     const handleRemoveAvatar = async () => {
@@ -1275,14 +1298,13 @@ export default function Profile() {
                                                                 </Btn>
 
                                                                 {hasFile && (
-                                                                    <a
-                                                                        href={toUrl(d.url)}
-                                                                        target="_blank"
-                                                                        rel="noreferrer"
-                                                                        style={{ fontSize: 12, color: T.accent, fontWeight: 600, fontFamily: ff, textDecoration: "none" }}
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openSupportingDocument(key)}
+                                                                        style={{ padding: 0, border: 0, background: "transparent", cursor: "pointer", fontSize: 12, color: T.accent, fontWeight: 600, fontFamily: ff }}
                                                                     >
                                                                         View
-                                                                    </a>
+                                                                    </button>
                                                                 )}
                                                             </div>
                                                         </div>
@@ -1306,14 +1328,13 @@ export default function Profile() {
                                                             {od.verified
                                                                 ? <Pill color={T.success} bg={T.successLight}>✓ Verified</Pill>
                                                                 : <Pill color={T.warn} bg={T.warnLight}>⏳ Under Process</Pill>}
-                                                            <a
-                                                                href={toUrl(od.url)}
-                                                                target="_blank"
-                                                                rel="noreferrer"
-                                                                style={{ fontSize: 12, color: T.accent, fontWeight: 600, fontFamily: ff, textDecoration: "none" }}
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openSupportingDocument("other", od._id)}
+                                                                style={{ padding: 0, border: 0, background: "transparent", cursor: "pointer", fontSize: 12, color: T.accent, fontWeight: 600, fontFamily: ff }}
                                                             >
                                                                 View
-                                                            </a>
+                                                            </button>
                                                         </div>
                                                     </div>
                                                 </div>
