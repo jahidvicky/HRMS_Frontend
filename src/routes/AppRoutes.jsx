@@ -2,7 +2,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import { lazy, Suspense, useContext } from "react";
 import { AuthContext } from "../context/AuthContext";
 import { isOnProbation, getProbationEndDate } from "../utils/probation";
-import StopwatchLoader from "../components/common/StopwatchLoader";
+import { AppSkeleton } from "../components/common/Skeleton";
 
 // Auth
 const Login = lazy(() => import("../pages/auth/Login"));
@@ -59,6 +59,7 @@ const TerminatedEmployees = lazy(() => import("../pages/hr/TerminatedEmployees")
 //------------------------Advance Sales --------------------------------------//
 const SalesIntelligence = lazy(() => import("../../pages/SalesIntelligence"));
 const EmployeeHistory = lazy(() => import("../pages/hr/EmployeeHistory"));
+const DesktopVersions = lazy(() => import("../pages/hr/DesktopVersions"));
 const DeviceApprovals = lazy(() => import("../pages/hr/DeviceApprovals"));
 
 
@@ -142,7 +143,7 @@ const RoleRedirect = () => {
     return <Navigate to="/employee" replace />;
 };
 const AppRoutes = () => (
-    <Suspense fallback={<StopwatchLoader />}>
+    <Suspense fallback={<AppSkeleton />}>
     <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/reset-password" element={<ResetPassword />} />
@@ -241,6 +242,7 @@ const AppRoutes = () => (
         <Route path="/hr/assets" element={<Protected allowedRoles={["hr"]}><AssetManagement /></Protected>} />
         <Route path="/hr/policies" element={<Protected allowedRoles={["hr"]}><PolicyManagement /></Protected>} />
         <Route path="/hr/activity-monitor" element={<Protected allowedRoles={["hr"]}><ActivityMonitor /></Protected>} />
+        <Route path="/hr/desktop-versions" element={<Protected allowedRoles={["hr"]}><DesktopVersions /></Protected>} />
         <Route path="/hr/archived-employees" element={<Protected allowedRoles={["hr"]}><ArchivedEmployees /></Protected>} />
         <Route path="/hr/terminated-employees" element={<Protected allowedRoles={["hr"]}><TerminatedEmployees /></Protected>} />
         <Route path="/hr/employee-history/:id" element={<Protected allowedRoles={["hr"]}><EmployeeHistory /></Protected>} />
@@ -268,6 +270,7 @@ const AppRoutes = () => (
         <Route path="/manager-assets" element={<Protected allowedRoles={["manager"]}><AssetManagement /></Protected>} />
         <Route path="/manager-policies" element={<Protected allowedRoles={["manager"]}><PolicyManagement /></Protected>} />
         <Route path="/manager-activity-monitor" element={<Protected allowedRoles={["manager"]}><ActivityMonitor /></Protected>} />
+        <Route path="/manager/desktop-versions" element={<Protected allowedRoles={["manager"]}><DesktopVersions /></Protected>} />
         <Route path="/manager/archived-employees" element={<Protected allowedRoles={["manager"]}><ArchivedEmployees /></Protected>} />
         <Route path="/manager/terminated-employees" element={<Protected allowedRoles={["manager"]}><TerminatedEmployees /></Protected>} />
         <Route path="/manager/employee-history/:id" element={<Protected allowedRoles={["manager"]}><EmployeeHistory /></Protected>} />
@@ -297,6 +300,7 @@ const AppRoutes = () => (
         <Route path="/superadmin-assets" element={<Protected allowedRoles={["superadmin"]}><AssetManagement /></Protected>} />
         <Route path="/superadmin-policies" element={<Protected allowedRoles={["superadmin"]}><PolicyManagement /></Protected>} />
         <Route path="/superadmin-activity-monitor" element={<Protected allowedRoles={["superadmin"]}><ActivityMonitor /></Protected>} />
+        <Route path="/superadmin/desktop-versions" element={<Protected allowedRoles={["superadmin"]}><DesktopVersions /></Protected>} />
         <Route path="/superadmin/archived-employees" element={<Protected allowedRoles={["superadmin"]}><ArchivedEmployees /></Protected>} />
         <Route path="/superadmin/terminated-employees" element={<Protected allowedRoles={["superadmin"]}><TerminatedEmployees /></Protected>} />
         <Route path="/superadmin/employee-history/:id" element={<Protected allowedRoles={["superadmin"]}><EmployeeHistory /></Protected>} />

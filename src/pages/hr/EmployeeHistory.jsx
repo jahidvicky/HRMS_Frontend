@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { PageSkeleton } from "../../components/common/Skeleton";
 
 const fmtDate = (d) => d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
 const fmt12 = (dt) => dt ? new Date(dt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }) : "—";
@@ -27,22 +29,33 @@ const EmployeeHistory = () => {
     const [attPage, setAttPage] = useState(1);
     const PER_PAGE = 30;
 
+    const fetchHistory = async () => {
+        try {
+            const res = await API.get(`/users/${id}/history`);
+            setData(res.data);
+        } catch (err) {
+            console.error(err);
+        } finally {
+            setLoading(false);
+        }
+    };
+
     useEffect(() => {
-        const fetch = async () => {
-            try {
-                const res = await API.get(`/users/${id}/history`);
-                setData(res.data);
-            } catch (err) {
-                console.error(err);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetch();
+        fetchHistory();
     }, [id]);
 
-    if (loading) return <DashboardLayout><p style={{ padding: 24, color: "var(--text-2)" }}>Loading history...</p></DashboardLayout>;
-    if (!data) return <DashboardLayout><p style={{ padding: 24, color: "var(--danger)" }}>Employee not found</p></DashboardLayout>;
+    const refreshHistory = () => {
+        setLoading(true);
+        return fetchHistory();
+    };
+
+    if (loading) return <DashboardLayout><PageSkeleton cards={0} rows={8} /></DashboardLayout>;
+    if (!data) return (
+        <DashboardLayout>
+            <div className="page-actions page-actions-top"><RefreshButton onRefresh={refreshHistory} /></div>
+            <p style={{ padding: 24, color: "var(--danger)" }}>Employee not found</p>
+        </DashboardLayout>
+    );
 
     const { user, attendance, leaves, summary } = data;
 
@@ -68,12 +81,15 @@ const EmployeeHistory = () => {
             <div style={{ fontFamily: "'DM Sans', sans-serif", paddingBottom: 40 }}>
 
                 {/* Back */}
-                <button
-                    onClick={() => navigate(-1)}
-                    style={{ display: "flex", alignItems: "center", gap: 6, background: "none", border: "none", color: "var(--text-2)", cursor: "pointer", fontWeight: 600, fontSize: ".82rem", marginBottom: 16, padding: 0 }}
-                >
-                    ← Back
-                </button>
+                <div className="page-header-row" style={{ alignItems: "center", marginBottom: 14 }}>
+                    <button
+                        onClick={() => navigate(-1)}
+                        style={{ display: "flex", alignItems: "center", gap: 6, background: "none", border: "none", color: "var(--text-2)", cursor: "pointer", fontWeight: 600, fontSize: ".82rem", padding: 0 }}
+                    >
+                        ← Back
+                    </button>
+                    <RefreshButton onRefresh={refreshHistory} />
+                </div>
 
                 {/* Profile Header */}
                 <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 24, padding: "16px 20px", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14 }}>

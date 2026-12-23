@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import API from "../../services/api";
+import { FormSkeleton } from "../../components/common/Skeleton";
 import { FiTrendingUp, FiCalendar, FiPlusCircle, FiClock, FiCheckCircle, FiAlertCircle } from "react-icons/fi";
 
 const MONTHS = [
@@ -71,7 +72,7 @@ const SalaryIncrementPanel = ({ employeeId }) => {
         }
     };
 
-    if (loading) return <p style={{ padding: "1rem", color: "var(--text-3)" }}>Loading salary data…</p>;
+    if (loading) return <div style={{ padding: "1rem" }}><FormSkeleton fields={4} /></div>;
 
     return (
         <div style={{ fontFamily: "'DM Sans', sans-serif" }}>

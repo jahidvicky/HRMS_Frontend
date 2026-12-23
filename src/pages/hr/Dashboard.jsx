@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import FestivalCelebration from "../../celebrations/FestivalCelebration";
+import { SkeletonValue } from "../../components/common/Skeleton";
 import { useNavigate, Link } from "react-router-dom";
 import EmployeeAvatar from "../../components/common/EmployeeAvatar";
 
@@ -43,7 +46,7 @@ const HRDashboard = () => {
     const [employees, setEmployees] = useState([]);
     const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
+    const fetchDashboard = () =>
         Promise.all([
             API.get("/reports/hr-dashboard").catch(() => null),
             API.get("/leave/all?status=pending&limit=5").catch(() => null),
@@ -61,13 +64,19 @@ const HRDashboard = () => {
             }
             if (leaveRes) setRecent(leaveRes.data.leaves || []);
         }).finally(() => setLoading(false));
-    }, []);
+
+    useEffect(() => { fetchDashboard(); }, []);
+
+    const refreshDashboard = () => {
+        setLoading(true);
+        return fetchDashboard();
+    };
 
     const cards = [
-        { title: "Total Employees", value: loading ? "—" : (stats?.totalEmployees ?? "—"), accent: "brand", action: "/hr/employees", actionLabel: "View all" },
-        { title: "Present Today", value: loading ? "—" : (stats?.presentToday ?? "—"), accent: "success" },
-        { title: "Pending Leaves", value: loading ? "—" : (stats?.pendingLeaves ?? recent.length), accent: "warn", action: "/hr/leave-approval", actionLabel: "Review" },
-        { title: "Payrolls Generated", value: loading ? "—" : (stats?.payrollCount ?? "—"), accent: "danger", action: "/hr/payroll-management", actionLabel: "Manage" },
+        { title: "Total Employees", value: loading ? <SkeletonValue /> : (stats?.totalEmployees ?? "—"), accent: "brand", action: "/hr/employees", actionLabel: "View all" },
+        { title: "Present Today", value: loading ? <SkeletonValue /> : (stats?.presentToday ?? "—"), accent: "success" },
+        { title: "Pending Leaves", value: loading ? <SkeletonValue /> : (stats?.pendingLeaves ?? recent.length), accent: "warn", action: "/hr/leave-approval", actionLabel: "Review" },
+        { title: "Payrolls Generated", value: loading ? <SkeletonValue /> : (stats?.payrollCount ?? "—"), accent: "danger", action: "/hr/payroll-management", actionLabel: "Manage" },
     ];
 
     const quickLinks = [
@@ -79,6 +88,7 @@ const HRDashboard = () => {
 
     return (
         <DashboardLayout>
+            <FestivalCelebration ready />
             <div className="hrd-page">
 
                 {/* ── Page Header ── */}
@@ -97,8 +107,11 @@ const HRDashboard = () => {
                             <p className="hrd-page-sub">Organisation snapshot for today</p>
                         </div>
                     </div>
-                    <div className="hrd-today-badge">
-                        {new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
+                    <div className="page-actions">
+                        <RefreshButton onRefresh={refreshDashboard} />
+                        <div className="hrd-today-badge">
+                            {new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
+                        </div>
                     </div>
                 </div>
 

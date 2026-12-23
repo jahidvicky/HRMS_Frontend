@@ -1,7 +1,10 @@
 import { useEffect, useState, useMemo, useRef } from "react";
-import API, { BASE_URL } from "../../services/api";
+import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { SkeletonValue } from "../../components/common/Skeleton";
 import Swal from "sweetalert2";
+import { PrivateFileLink, PrivateImage } from "../../components/common/PrivateFile";
 
 /* ─── Icons ──────────────────────────────────────────────────────────────── */
 const Icon = ({ d, size = 16, color = "currentColor" }) => (
@@ -733,9 +736,6 @@ const css = `
 
 /* ─── Helpers ────────────────────────────────────────────────────────────── */
 
-const toUrl = (path) =>
-    !path ? "" : path.startsWith("http") ? path : `${BASE_URL}${path.startsWith("/api/") ? path : `/${path.replace(/^\//, "")}`}`;
-
 const initials = (name = "") =>
     name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
 
@@ -1141,19 +1141,17 @@ const ThreadModal = ({ ticket: initialTicket, currentUser, onClose, onUpdate }) 
                         </div>
                         <div className="hd-previews" style={{ marginBottom: 16 }}>
                             {ticket.attachments.map((att, i) => (
-                                <a
+                                <PrivateFileLink
                                     key={i}
-                                    href={toUrl(att.url)}
-                                    target="_blank"
-                                    rel="noreferrer"
+                                    url={att.url} name={att.originalName}
                                     style={{ display: "block", borderRadius: 8, overflow: "hidden", border: "1.5px solid var(--text-3)", width: 72, height: 72, flexShrink: 0 }}
                                 >
-                                    <img
-                                        src={toUrl(att.url)}
+                                    <PrivateImage
+                                        src={att.url}
                                         alt={att.originalName}
                                         style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                                     />
-                                </a>
+                                </PrivateFileLink>
                             ))}
                         </div>
                     </>
@@ -1405,10 +1403,13 @@ const Helpdesk = () => {
                             <h1>Helpdesk</h1>
                             <p>Raise issues and track resolution status</p>
                         </div>
-                        <button className="btn-new-ticket" onClick={() => setShowRaise(true)}>
-                            <Icon d={icons.plus} size={16} color="var(--surface)" />
-                            New ticket
-                        </button>
+                        <div className="page-actions">
+                            <RefreshButton onRefresh={fetchTickets} />
+                            <button className="btn-new-ticket" onClick={() => setShowRaise(true)}>
+                                <Icon d={icons.plus} size={16} color="var(--surface)" />
+                                New ticket
+                            </button>
+                        </div>
                     </div>
 
                     {/* Stats */}
@@ -1416,7 +1417,7 @@ const Helpdesk = () => {
                         {statCards.map((s) => (
                             <div key={s.label} className={`hd-stat ${s.color}`}>
                                 <div className="hd-stat-label">{s.label}</div>
-                                <div className="hd-stat-val">{loading ? "—" : s.value}</div>
+                                <div className="hd-stat-val">{loading ? <SkeletonValue /> : s.value}</div>
                             </div>
                         ))}
                     </div>
@@ -1473,19 +1474,6 @@ const Helpdesk = () => {
                                 <Icon d={icons.close} size={12} /> Clear
                             </button>
                         )}
-
-                        <button
-                            onClick={fetchTickets}
-                            style={{
-                                padding: "7px 10px", borderRadius: 8,
-                                border: "1.5px solid var(--text-3)", background: "var(--surface)",
-                                cursor: "pointer", color: "var(--text-2)",
-                                display: "flex", alignItems: "center",
-                            }}
-                            title="Refresh"
-                        >
-                            <Icon d={icons.refresh} size={14} />
-                        </button>
                     </div>
 
                     {/* Ticket list */}

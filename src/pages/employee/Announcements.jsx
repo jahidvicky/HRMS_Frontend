@@ -1,6 +1,10 @@
 import { useEffect, useState, useMemo } from "react";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { SkeletonValue } from "../../components/common/Skeleton";
+import CalendarPicker from "../../components/common/CalendarPicker";
+import { calendarDayKey, indiaDayKey } from "../../utils/dayKey";
 import socket from "../../socket";
 
 /* ─── Tabler Icon ────────────────────────────────────────────────────────── */
@@ -49,28 +53,6 @@ const css = `
     color: var(--text-2);
     margin-top: 2px;
 }
-
-.an-refresh-btn {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: clamp(6px, 1.5vw, 8px) clamp(10px, 2.5vw, 14px);
-    border-radius: 9px;
-    border: 1.5px solid var(--text-3);
-    background: var(--surface);
-    font-size: clamp(.75rem, 2.5vw, .82rem);
-    color: var(--text-1);
-    cursor: pointer;
-    font-family: inherit;
-    transition: all .15s;
-    white-space: nowrap;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-    flex-shrink: 0;
-    font-weight: 500;
-}
-.an-refresh-btn:hover { background: var(--surface-3); border-color: #6B7280; }
-.an-refresh-btn:active { background: var(--surface-3); }
 
 /* ── Stats ── */
 .an-stats {
@@ -326,6 +308,8 @@ const css = `
 .chip-amber   { background: var(--warn-bg); color: #78350F; border: 1px solid #FDE68A; }
 .chip-green   { background: var(--success-bg); color: #14532D; border: 1px solid #BBF7D0; }
 .chip-red     { background: var(--danger-bg); color: #881337; border: 1px solid #FECDD3; }
+
+.chip-today   { background: #4F46E5; color: #fff; border: 1px solid #4F46E5; margin-left: 8px; vertical-align: middle; }
 
 /* ── Read badge ── */
 .an-read-badge {
@@ -745,6 +729,14 @@ const Announcements = () => {
     const [selected, setSelected] = useState(null);
     const [readFilter, setReadFilter] = useState("all");
     const [search, setSearch] = useState("");
+    const [dateFilter, setDateFilter] = useState(null);
+    const [todayKey, setTodayKey] = useState(() => indiaDayKey());
+
+    // Drops the "Today" label after midnight, even if the page was left open.
+    useEffect(() => {
+        const id = setInterval(() => setTodayKey(indiaDayKey()), 60_000);
+        return () => clearInterval(id);
+    }, []);
     const [toast, setToast] = useState("");
 
     const fetchAnnouncements = async () => {
@@ -796,10 +788,19 @@ const Announcements = () => {
         pinned: announcements.filter(a => a.pinned).length,
     }), [announcements]);
 
+    const announcementDays = useMemo(
+        () => new Set(announcements.map(a => indiaDayKey(a.createdAt))),
+        [announcements]
+    );
+
     const filtered = useMemo(() => {
         let list = announcements;
         if (readFilter === "unread") list = list.filter(a => !a.isRead);
         if (readFilter === "read") list = list.filter(a => a.isRead);
+        if (dateFilter) {
+            const day = calendarDayKey(dateFilter);
+            list = list.filter(a => indiaDayKey(a.createdAt) === day);
+        }
         if (search.trim()) {
             const q = search.toLowerCase();
             list = list.filter(a =>
@@ -811,7 +812,7 @@ const Announcements = () => {
             if (a.isRead !== b.isRead) return a.isRead - b.isRead;
             return 0;
         });
-    }, [announcements, readFilter, search]);
+    }, [announcements, readFilter, search, dateFilter]);
 
     const statCards = [
         { label: "Total", value: stats.total, color: "blue", icon: "layout-list" },
@@ -842,9 +843,7 @@ const Announcements = () => {
                             </h1>
                             <p>Company notices and updates</p>
                         </div>
-                        <button className="an-refresh-btn" onClick={fetchAnnouncements}>
-                            <TI name="refresh" size={15} /> Refresh
-                        </button>
+                        <RefreshButton onRefresh={fetchAnnouncements} />
                     </div>
 
                     {/* Stats */}
@@ -852,7 +851,7 @@ const Announcements = () => {
                         {statCards.map(s => (
                             <div key={s.label} className={`an-stat ${s.color}`}>
                                 <div className="an-stat-label">{s.label}</div>
-                                <div className="an-stat-val">{loading ? "—" : s.value}</div>
+                                <div className="an-stat-val">{loading ? <SkeletonValue /> : s.value}</div>
                             </div>
                         ))}
                     </div>
@@ -880,10 +879,32 @@ const Announcements = () => {
                             <option value="read">Read</option>
                         </select>
 
-                        {(readFilter !== "all" || search) && (
+                        <CalendarPicker
+                            mode="day"
+                            value={dateFilter}
+                            label={dateFilter
+                                ? dateFilter.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+                                : "All dates"}
+                            ariaLabel="Filter by date"
+                            active={!!dateFilter}
+                            isMarked={(date) => announcementDays.has(calendarDayKey(date))}
+                            onPick={setDateFilter}
+                            footer={({ close }) => (
+                                <>
+                                    <button type="button" onClick={() => {
+                                        const [year, month, day] = indiaDayKey().split("-").map(Number);
+                                        setDateFilter(new Date(year, month - 1, day));
+                                        close();
+                                    }}>Today</button>
+                                    <button type="button" onClick={() => { setDateFilter(null); close(); }}>All dates</button>
+                                </>
+                            )}
+                        />
+
+                        {(readFilter !== "all" || search || dateFilter) && (
                             <button
                                 className="an-clear-btn"
-                                onClick={() => { setReadFilter("all"); setSearch(""); }}
+                                onClick={() => { setReadFilter("all"); setSearch(""); setDateFilter(null); }}
                             >
                                 <TI name="x" size={13} /> Clear
                             </button>
@@ -904,7 +925,7 @@ const Announcements = () => {
                                 </div>
                                 <p className="an-empty-title">No announcements</p>
                                 <p className="an-empty-sub">
-                                    {search || readFilter !== "all"
+                                    {search || readFilter !== "all" || dateFilter
                                         ? "Try adjusting your filters"
                                         : "No announcements posted yet"}
                                 </p>
@@ -943,6 +964,9 @@ const Announcements = () => {
                                             {!a?.isRead && <div className="an-unread-dot" />}
                                             <div className={`an-card-title ${!a?.isRead ? "unread" : ""}`}>
                                                 {a?.title || "No Title"}
+                                                {a?.createdAt && indiaDayKey(a.createdAt) === todayKey && (
+                                                    <span className="an-chip chip-today">Today</span>
+                                                )}
                                             </div>
                                         </div>
                                         <span className="an-card-time">

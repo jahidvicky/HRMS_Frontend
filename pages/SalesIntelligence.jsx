@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react'
 import DashboardLayout from '../src/components/layout/DashboardLayout'
+import RefreshButton from '../src/components/common/RefreshButton'
 import GenerateLeadsModal from '../components/leads/GenerateLeadsModal'
 import LeadScoreBadge from '../components/leads/LeadScoreBadge'
 import { getLeads, getIntelligenceStats } from '../services/intelligenceApi'
@@ -9,7 +10,7 @@ import FollowUpDashboard from '../components/leads/FollowUpDashboard'
 import PriorityQueue from '../components/leads/PriorityQueue'
 import SalesIntelligenceDashboard from '../components/leads/SalesIntelligenceDashboard'
 import {
-    Search, RefreshCw, Zap, ChevronLeft, ChevronRight,
+    Search, Zap, ChevronLeft, ChevronRight,
     FileText, Globe, Mail, TrendingUp, BarChart3,
     Flame, Thermometer, Snowflake, X, FileDown, Plus, Trash2,
 } from 'lucide-react'
@@ -535,6 +536,13 @@ const SalesIntelligence = () => {
 
     useEffect(() => { fetchLeads(); fetchStats() }, [fetchLeads, fetchStats])
 
+    // The panels below load their own data; a new key makes them load it again.
+    const [refreshKey, setRefreshKey] = useState(0)
+    const refreshPage = () => {
+        setRefreshKey(key => key + 1)
+        return Promise.all([fetchLeads(), fetchStats()])
+    }
+
     const handleLeadsGenerated = async (result) => {
         showToast(`✅ ${result.inserted} leads added successfully!`)
         try {
@@ -623,19 +631,23 @@ const SalesIntelligence = () => {
                             <p style={{ margin: 0, fontSize: 12, color: C.ink400, fontWeight: 500 }}>AI-powered lead discovery and scoring</p>
                         </div>
                     </div>
-                    <button onClick={() => setGenerateModal(true)} className="btn-action" style={{
-                        display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 20px', borderRadius: 10,
-                        border: 'none', background: C.indigo, color: C.white, fontSize: 13, fontWeight: 700,
-                        cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 4px 16px rgba(79,70,229,0.4)',
-                    }}>
-                        <Zap size={14} strokeWidth={2.5} /> Generate Leads
-                    </button>
+                    <div className="page-actions">
+                        <RefreshButton onRefresh={refreshPage} />
+                        <button onClick={() => setGenerateModal(true)} className="btn-action" style={{
+                            display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 20px', borderRadius: 10,
+                            border: 'none', background: C.indigo, color: C.white, fontSize: 13, fontWeight: 700,
+                            cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 4px 16px rgba(79,70,229,0.4)',
+                        }}>
+                            <Zap size={14} strokeWidth={2.5} /> Generate Leads
+                        </button>
+                    </div>
                 </div>
 
                 {/* Sales Intelligence Dashboard*/}
                 <SalesIntelligenceDashboard
                     onGenerateLeads={() => setGenerateModal(true)}
                     onRescoreAll={() => { }}
+                    refreshKey={refreshKey}
                 />
 
                 {/* Stat Cards */}
@@ -647,17 +659,17 @@ const SalesIntelligence = () => {
                     <StatCard label="This Week" value={stats?.recentWeek} topColor="#8b5cf6" icon={TrendingUp} loading={statsLoading} />
                 </div>
                 {/* Follow-up Scheduler */}
-                <FollowUpDashboard />
+                <FollowUpDashboard refreshKey={refreshKey} />
 
                 {/* Priority Queue*/}
-                <PriorityQueue />
+                <PriorityQueue refreshKey={refreshKey} />
 
                 {/* Table */}
                 <div style={{ background: C.white, borderRadius: 16, border: `1px solid ${C.ink100}`, boxShadow: '0 1px 6px rgba(0,0,0,0.06)', overflow: 'hidden' }}>
 
                     {/* Toolbar */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '14px 20px', borderBottom: `1px solid ${C.ink100}` }}>
-                        {/* Row 1: search + refresh */}
+                        {/* Row 1: search */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                             <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 200 }}>
                                 <Search size={13} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: C.ink400, pointerEvents: 'none' }} />
@@ -666,9 +678,6 @@ const SalesIntelligence = () => {
                                     style={{ paddingLeft: 34, paddingRight: 14, paddingTop: 8, paddingBottom: 8, width: '100%', borderRadius: 40, border: `1.5px solid ${searchFocused ? C.indigo : C.ink200}`, boxShadow: searchFocused ? `0 0 0 3px ${C.indigoLight}` : 'none', fontSize: 12, color: C.ink800, background: C.white, outline: 'none', fontFamily: 'inherit', transition: 'all 0.2s', boxSizing: 'border-box' }} />
                             </div>
                             <span style={{ fontSize: 12, color: C.ink500, fontWeight: 600, whiteSpace: 'nowrap' }}>{filtered.length} lead{filtered.length !== 1 ? 's' : ''}</span>
-                            <button onClick={() => { fetchLeads(); fetchStats() }} disabled={loading} className="btn-action" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: `1.5px solid ${C.ink200}`, background: C.white, color: C.ink700, fontSize: 12, fontWeight: 600, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1, fontFamily: 'inherit' }}>
-                                <RefreshCw size={12} style={{ animation: loading ? 'spin 0.7s linear infinite' : 'none' }} /> Refresh
-                            </button>
                         </div>
 
                         {/* Row 2: Score tag pills */}

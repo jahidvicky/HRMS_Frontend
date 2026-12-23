@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
-import StopwatchLoader from "../../components/common/StopwatchLoader";
+import RefreshButton from "../../components/common/RefreshButton";
+import { TableSkeleton } from "../../components/common/Skeleton";
 import Swal from "sweetalert2";
 
 const TYPE_LABELS = {
@@ -130,19 +131,22 @@ const AttendanceCorrectionApproval = () => {
                     <h1>Correction Requests</h1>
                     <p>Review and apply employee attendance correction requests</p>
                 </div>
-                <button
-                    className="btn btn-primary"
-                    onClick={() => navigate("/hr/device-approvals")}
-                    style={{
-                        whiteSpace: "nowrap",
-                        padding: "10px 20px",
-                        fontSize: "0.9rem",
-                        fontWeight: 700,
-                        borderRadius: "10px",
-                    }}
-                >
-                    Device Approvals
-                </button>
+                <div className="page-actions">
+                    <RefreshButton onRefresh={() => Promise.all([fetchAll(), fetchStats()])} />
+                    <button
+                        className="btn btn-primary"
+                        onClick={() => navigate("/hr/device-approvals")}
+                        style={{
+                            whiteSpace: "nowrap",
+                            padding: "10px 20px",
+                            fontSize: "0.9rem",
+                            fontWeight: 700,
+                            borderRadius: "10px",
+                        }}
+                    >
+                        Device Approvals
+                    </button>
+                </div>
             </div>
 
             {/* Stats row */}
@@ -182,7 +186,7 @@ const AttendanceCorrectionApproval = () => {
             </div>
 
             <div className="card">
-                {loading && <StopwatchLoader />}
+                {loading && <TableSkeleton rows={6} columns={6} />}
 
                 {!loading && corrections.length === 0 && (
                     <p style={{ color: "var(--text-3)", fontSize: ".875rem", textAlign: "center", padding: "2rem 0" }}>

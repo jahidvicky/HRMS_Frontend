@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from "react";
 import Sidebar from "./Sidebar";
 import Navbar from "./Navbar";
+import DesktopUpdateBanner from "./DesktopUpdateBanner";
 import { safeStorage } from "../../utils/safeStorage";
 
 const DashboardLayout = ({ children }) => {
@@ -76,6 +77,7 @@ const DashboardLayout = ({ children }) => {
                     onToggleCollapse={toggleCollapse}
                 />
                 <main className={`layout-main ${collapsed ? "main-collapsed" : ""}`}>
+                    <DesktopUpdateBanner />
                     {children}
                 </main>
             </div>

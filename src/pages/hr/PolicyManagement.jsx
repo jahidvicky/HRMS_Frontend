@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { MdAdd, MdPeople, MdPublish, MdArchive, MdEdit, MdUnarchive, MdDeleteForever } from "react-icons/md";
 import { FaCheckCircle, FaClock } from "react-icons/fa";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { ListSkeleton } from "../../components/common/Skeleton";
 import API from "../../services/api";
 import Swal from "sweetalert2";
 import ReactQuill from "react-quill-new";
@@ -184,7 +186,7 @@ const ResponsesDrawer = ({ policyId, policyTitle, onClose }) => {
                 </div>
                 <div style={{ flex: 1, overflowY: "auto", padding: 16 }}>
                     {loading ? (
-                        <div style={{ textAlign: "center", padding: 40, color: "var(--text-3)" }}>Loading...</div>
+                        <ListSkeleton rows={4} />
                     ) : filtered.length === 0 ? (
                         <div style={{ textAlign: "center", padding: 40, color: "var(--text-3)" }}>No responses.</div>
                     ) : filtered.map((r, i) => (
@@ -356,20 +358,23 @@ const PolicyManagement = () => {
                 {/* Header */}
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
                     <h2 style={{ margin: 0, fontSize: "1.25rem" }}>Policy Management</h2>
-                    <button
-                        onClick={() => { setEditPolicy(null); setShowForm(true); }}
-                        style={{
-                            display: "flex", alignItems: "center", gap: 8,
-                            background: "#4f46e5", color: "#fff", border: "none",
-                            padding: "9px 16px", borderRadius: 8, cursor: "pointer", fontWeight: 600, fontSize: "0.85rem",
-                        }}
-                    >
-                        <MdAdd size={18} /> Create Policy
-                    </button>
+                    <div className="page-actions">
+                        <RefreshButton onRefresh={fetchPolicies} />
+                        <button
+                            onClick={() => { setEditPolicy(null); setShowForm(true); }}
+                            style={{
+                                display: "flex", alignItems: "center", gap: 8,
+                                background: "#4f46e5", color: "#fff", border: "none",
+                                padding: "9px 16px", borderRadius: 8, cursor: "pointer", fontWeight: 600, fontSize: "0.85rem",
+                            }}
+                        >
+                            <MdAdd size={18} /> Create Policy
+                        </button>
+                    </div>
                 </div>
 
                 {loading ? (
-                    <div style={{ textAlign: "center", padding: 40, color: "#888" }}>Loading...</div>
+                    <ListSkeleton rows={4} />
                 ) : policies.length === 0 ? (
                     <div style={{ textAlign: "center", padding: 40, color: "#888" }}>No policies yet. Create your first policy.</div>
                 ) : (

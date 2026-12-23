@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
 
 /* ─── Auth helper ────────────────────────────────────────────────────────────
    Reads the logged-in user from wherever your app stores it.
@@ -1176,28 +1177,30 @@ const Tasks = () => {
         }
     }, [tasks, tab]);
 
-    useEffect(() => {
-        const load = async () => {
-            try {
-                if (isTL) {
-                    const res = await API.get("/tasks/dept-members");
-                    setMembers(res.data.members || []);
-                } else if (isHR) {
-                    const res = await API.get("/users?role=employee");
-                    setMembers(res.data.users || []);
-                    const dRes = await API.get("/tasks/departments");
-                    setDepartments(dRes.data.departments || []);
-                }
-            } catch { /* silent */ }
-        };
-        load();
+    const fetchMembers = useCallback(async () => {
+        try {
+            if (isTL) {
+                const res = await API.get("/tasks/dept-members");
+                setMembers(res.data.members || []);
+            } else if (isHR) {
+                const res = await API.get("/users?role=employee");
+                setMembers(res.data.users || []);
+                const dRes = await API.get("/tasks/departments");
+                setDepartments(dRes.data.departments || []);
+            }
+        } catch { /* silent */ }
     }, [isTL, isHR]);
+
+    useEffect(() => { fetchMembers(); }, [fetchMembers]);
 
     useEffect(() => { fetchTasks(); }, [fetchTasks]);
     useEffect(() => {
         if (tab !== "my") fetchStats();
         else if (isTL || isHR) fetchStats();
     }, [fetchStats, tab, isTL, isHR]);
+
+    // On "My tasks" the figures are counted from the task list itself.
+    const refreshTasks = () => Promise.all([fetchTasks(), tab !== "my" ? fetchStats() : null, fetchMembers()]);
 
     const handleStatusSave = async (id, payload) => {
         const res = await API.put(`/tasks/${id}/status`, payload);
@@ -1287,11 +1290,14 @@ const Tasks = () => {
                             </p>
                         </div>
 
-                        {currentTabIsManaged && (
-                            <button className="tk-add-btn" onClick={() => setShowCreate(true)}>
-                                <Icon d={icons.plus} size={15} /> Add Task
-                            </button>
-                        )}
+                        <div className="page-actions">
+                            <RefreshButton onRefresh={refreshTasks} />
+                            {currentTabIsManaged && (
+                                <button className="tk-add-btn" onClick={() => setShowCreate(true)}>
+                                    <Icon d={icons.plus} size={15} /> Add Task
+                                </button>
+                            )}
+                        </div>
                     </div>
 
                     {/* Tabs */}

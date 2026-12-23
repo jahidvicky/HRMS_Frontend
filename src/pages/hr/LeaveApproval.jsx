@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
-import StopwatchLoader from "../../components/common/StopwatchLoader";
+import RefreshButton from "../../components/common/RefreshButton";
+import { CardsSkeleton, ListSkeleton } from "../../components/common/Skeleton";
 import Swal from "sweetalert2";
+import { PrivateFileLink } from "../../components/common/PrivateFile";
 
 // ─── Leave Balance Modal ───────────────────────────────────
 const LeaveBalanceModal = ({ leave, onClose }) => {
@@ -287,10 +289,8 @@ const LeaveBalanceModal = ({ leave, onClose }) => {
                                 gap: 8,
                             }}>
                                 <span style={{ fontSize: ".85rem" }}>📎</span>
-                                <a
-                                    href={leave.medicalCertificate.fileUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
+                                <PrivateFileLink
+                                    url={leave.medicalCertificate.fileUrl} name={leave.medicalCertificate.fileName}
                                     style={{
                                         fontSize: ".82rem",
                                         color: typeStyle.color,
@@ -299,7 +299,7 @@ const LeaveBalanceModal = ({ leave, onClose }) => {
                                     }}
                                 >
                                     {leave.medicalCertificate.fileName || "View Certificate"}
-                                </a>
+                                </PrivateFileLink>
                             </div>
                         )}
                     </div>
@@ -317,16 +317,7 @@ const LeaveBalanceModal = ({ leave, onClose }) => {
                             Employee Leave Balance
                         </p>
 
-                        {loading && (
-                            <div style={{
-                                textAlign: "center",
-                                padding: "1.5rem",
-                                color: "var(--text-3)",
-                                fontSize: ".85rem",
-                            }}>
-                                Loading balance...
-                            </div>
-                        )}
+                        {loading && <CardsSkeleton count={3} />}
 
                         {!loading && !balance && (
                             <div style={{
@@ -717,9 +708,12 @@ const LeaveApproval = () => {
     const tabs = ["pending", "approved", "rejected"]
     return (
         <DashboardLayout>
-            <div className="page-header">
-                <h1>Leave Approvals</h1>
-                <p>Review and action employee leave requests</p>
+            <div className="page-header page-header-row">
+                <div>
+                    <h1>Leave Approvals</h1>
+                    <p>Review and action employee leave requests</p>
+                </div>
+                <RefreshButton onRefresh={fetchLeaves} />
             </div>
 
             {/* Tabs */}
@@ -737,7 +731,7 @@ const LeaveApproval = () => {
             </div>
 
             <div className="card">
-                {loading && <StopwatchLoader />}
+                {loading && <ListSkeleton rows={5} />}
 
                 {!loading && leaves.length === 0 && (
                     <p style={{

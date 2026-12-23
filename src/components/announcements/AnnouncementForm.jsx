@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import API from "../../services/api";
 import EmployeeMultiSelect from "../announcements/UserMultiSelect";
 import { toast } from "react-toastify";
-import StopwatchLoader from "../common/StopwatchLoader";
 
 const AnnouncementForm = ({ onSuccess, employees = [], editTarget = null, onCancelEdit }) => {
   const [form, setForm] = useState({
@@ -426,7 +425,7 @@ const AnnouncementForm = ({ onSuccess, employees = [], editTarget = null, onCanc
 
           {/* Submit */}
           <button className="af-submit" type="submit" disabled={loading}>
-            {loading && <StopwatchLoader />}
+            {loading && <span className="btn-spinner" aria-hidden="true" />}
             {loading
               ? isEditing ? "Updating…" : "Publishing…"
               : isEditing ? "Update Announcement" : "Publish Announcement"}

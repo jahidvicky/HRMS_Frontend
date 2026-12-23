@@ -1,8 +1,9 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react'
 import DashboardLayout from '../../components/layout/DashboardLayout'
+import RefreshButton from '../../components/common/RefreshButton'
 import API from '../../services/api'
 import {
-    FiSearch, FiRefreshCw, FiCheck, FiX, FiSend,
+    FiSearch, FiCheck, FiX, FiSend,
     FiBarChart2, FiClock, FiCheckCircle, FiXCircle,
     FiChevronLeft, FiChevronRight, FiFileText, FiAlertCircle,
     FiActivity, FiInfo, FiDownload, FiFilter, FiCalendar,
@@ -1201,9 +1202,12 @@ const ManagerSalesReports = () => {
                             <p style={{ margin: 0, fontSize: 12, color: C.textMuted, fontWeight: 500 }}>Review and manage submitted sales reports</p>
                         </div>
                     </div>
-                    <span style={{ fontSize: 12, color: C.textMuted, fontWeight: 600, background: C.white, padding: '5px 12px', borderRadius: 20, border: `1px solid ${C.slate200}` }}>
-                        {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
-                    </span>
+                    <div className="page-actions">
+                        <RefreshButton onRefresh={() => Promise.all([fetchReports(), fetchSalesUsers()])} />
+                        <span style={{ fontSize: 12, color: C.textMuted, fontWeight: 600, background: C.white, padding: '5px 12px', borderRadius: 20, border: `1px solid ${C.slate200}` }}>
+                            {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                        </span>
+                    </div>
                 </div>
 
                 {/* ── Stat Cards ── */}
@@ -1277,14 +1281,6 @@ const ManagerSalesReports = () => {
                             <option value="deleted">Deleted</option>
                         </select>
                         <div className="toolbar-right" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 20 }}>
-                            <button className="refresh-btn action-btn" onClick={fetchReports} disabled={loading} style={{
-                                display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 14px', borderRadius: 9,
-                                border: `1px solid ${C.slate200}`, background: C.white, color: C.textSub, fontSize: 13,
-                                fontWeight: 700, cursor: loading ? 'not-allowed' : 'pointer', fontFamily: 'inherit', opacity: loading ? 0.6 : 1,
-                            }}>
-                                <FiRefreshCw size={13} style={{ animation: loading ? 'spin 0.7s linear infinite' : 'none' }} />
-                                Refresh
-                            </button>
                             <button className="action-btn" onClick={() => setDownloadModal(true)} disabled={loading || reports.length === 0} style={{
                                 display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 14px', borderRadius: 9,
                                 border: 'none', background: C.indigo, color: C.white, fontSize: 13,

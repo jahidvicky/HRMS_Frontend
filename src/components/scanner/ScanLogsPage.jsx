@@ -1,6 +1,8 @@
 import { useEffect, useState, useCallback } from "react";
 import API from "../../services/api";
 import DashboardLayout from "../layout/DashboardLayout";
+import RefreshButton from "../common/RefreshButton";
+import { CardsSkeleton, ListSkeleton } from "../common/Skeleton";
 
 /* ── design tokens ── */
 const T = {
@@ -380,16 +382,20 @@ export default function ScanLogsPage() {
             <div style={{ fontFamily: T.ff, padding: "24px 0" }}>
 
                 {/* ── Header ── */}
-                <div style={{ marginBottom: 22 }}>
-                    <h1 style={{ fontSize: 20, fontWeight: 800, color: T.text, marginBottom: 4 }}>
-                        Scan Logs
-                    </h1>
-                    <p style={{ fontSize: 13, color: T.muted }}>
-                        Every QR / barcode scan of an employee ID card — with full device, location, and browser details.
-                    </p>
+                <div className="page-header-row" style={{ marginBottom: 22 }}>
+                    <div>
+                        <h1 style={{ fontSize: 20, fontWeight: 800, color: T.text, marginBottom: 4 }}>
+                            Scan Logs
+                        </h1>
+                        <p style={{ fontSize: 13, color: T.muted }}>
+                            Every QR / barcode scan of an employee ID card — with full device, location, and browser details.
+                        </p>
+                    </div>
+                    <RefreshButton onRefresh={() => Promise.all([fetchStats(), fetchLogs(page)])} />
                 </div>
 
                 {/* ── Stats ── */}
+                {!stats && loading && <CardsSkeleton count={4} />}
                 {stats && (
                     <div style={{
                         display: "grid",
@@ -502,9 +508,7 @@ export default function ScanLogsPage() {
 
                 {/* ── Log list ── */}
                 {loading ? (
-                    <div style={{ textAlign: "center", padding: "40px 0", color: T.muted, fontSize: 14 }}>
-                        Loading logs…
-                    </div>
+                    <ListSkeleton rows={6} />
                 ) : logs.length === 0 ? (
                     <div style={{
                         textAlign: "center", padding: "48px 24px",

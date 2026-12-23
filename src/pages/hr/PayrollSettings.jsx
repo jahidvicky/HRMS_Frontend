@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { FormSkeleton, Skeleton } from "../../components/common/Skeleton";
 import { FiSave, FiSettings, FiCheckCircle, FiAlertCircle } from "react-icons/fi";
-import StopwatchLoader from "../../components/common/StopwatchLoader";
 
 const PayrollSettings = () => {
     const [settings, setSettings] = useState({
@@ -21,21 +22,27 @@ const PayrollSettings = () => {
         setTimeout(() => setToast(null), 3000);
     };
 
-    useEffect(() => {
-        const fetchSettings = async () => {
-            try {
-                const res = await API.get("/settings/payroll");
-                if (res.data?.settings) {
-                    setSettings(res.data.settings);
-                }
-            } catch (err) {
-                showToast("Failed to load settings", "error");
-            } finally {
-                setLoading(false);
+    const fetchSettings = async () => {
+        try {
+            const res = await API.get("/settings/payroll");
+            if (res.data?.settings) {
+                setSettings(res.data.settings);
             }
-        };
+        } catch (err) {
+            showToast("Failed to load settings", "error");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
         fetchSettings();
     }, []);
+
+    const refreshSettings = () => {
+        setLoading(true);
+        return fetchSettings();
+    };
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -59,7 +66,10 @@ const PayrollSettings = () => {
     if (loading) {
         return (
             <DashboardLayout>
-                <StopwatchLoader />
+                <div className="skl-card" style={{ maxWidth: 800, margin: "0 auto", padding: "2rem" }}>
+                    <Skeleton width={220} height={24} style={{ marginBottom: 28 }} />
+                    <FormSkeleton fields={5} />
+                </div>
             </DashboardLayout>
         );
     }
@@ -87,7 +97,10 @@ const PayrollSettings = () => {
 
             <div className="ps-root">
                 <div className="ps-card">
-                    <h1 className="ps-title"><FiSettings color="#2563eb" /> Payroll Settings</h1>
+                    <div className="page-header-row">
+                        <h1 className="ps-title"><FiSettings color="#2563eb" /> Payroll Settings</h1>
+                        <RefreshButton onRefresh={refreshSettings} />
+                    </div>
                     
                     <div className="ps-group">
                         <label className="ps-label">Financial Year</label>

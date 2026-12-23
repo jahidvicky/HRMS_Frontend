@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { ListSkeleton } from "../../components/common/Skeleton";
 import Swal from "sweetalert2";
 
 /* ─── Constants ─────────────────────────────────────────────────── */
@@ -62,6 +64,7 @@ const EMPTY_FORM = {
 const AttendanceCorrectionRequest = () => {
     const [form, setForm] = useState(EMPTY_FORM);
     const [corrections, setCorrections] = useState([]);
+    const [listLoading, setListLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [success, setSuccess] = useState("");
     const [error, setError] = useState("");
@@ -72,6 +75,12 @@ const AttendanceCorrectionRequest = () => {
             const res = await API.get("/attendance-corrections/my");
             setCorrections(res.data.corrections || []);
         } catch { /* silent */ }
+        finally { setListLoading(false); }
+    };
+
+    const refreshRequests = () => {
+        setListLoading(true);
+        return fetchMine();
     };
 
     useEffect(() => {
@@ -512,9 +521,12 @@ const AttendanceCorrectionRequest = () => {
             `}</style>
 
             <div className={`corr-page-enter${mounted ? " mounted" : ""}`}>
-                <div className="page-header">
-                    <h1>Attendance Correction</h1>
-                    <p>Request a fix for a missing or incorrect punch time</p>
+                <div className="page-header page-header-row">
+                    <div>
+                        <h1>Attendance Correction</h1>
+                        <p>Request a fix for a missing or incorrect punch time</p>
+                    </div>
+                    <RefreshButton onRefresh={refreshRequests} />
                 </div>
 
                 <div className="corr-grid">
@@ -665,7 +677,9 @@ const AttendanceCorrectionRequest = () => {
                             )}
                         </p>
 
-                        {corrections.length === 0 ? (
+                        {listLoading ? (
+                            <ListSkeleton rows={4} avatar={false} />
+                        ) : corrections.length === 0 ? (
                             <div className="corr-empty">
                                 <ListChecks size={44} strokeWidth={1.4} />
                                 <p>No correction requests yet</p>

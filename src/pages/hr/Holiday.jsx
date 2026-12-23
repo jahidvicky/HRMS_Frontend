@@ -1,17 +1,31 @@
-import React, { useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import Calendar from "react-calendar";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { ListSkeleton } from "../../components/common/Skeleton";
 import "react-calendar/dist/Calendar.css";
 import API from "../../services/api";
+import { QuietBoundary } from "../../celebrations/FestivalCelebration";
+import { addDays, celebrationState, previewItems, workingDayBefore } from "../../celebrations/festivals";
+import { indiaDayKey } from "../../utils/dayKey";
+
+const CelebrationPlayer = lazy(() => import("../../celebrations/CelebrationPlayer"));
+
+const shortDay = (day) => new Date(`${day}T00:00:00Z`)
+    .toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
 const HRHoliday = () => {
     const [date, setDate] = useState(new Date());
     const [activeDate, setActiveDate] = useState(new Date());
     const [holidayName, setHolidayName] = useState("");
     const [holidays, setHolidays] = useState([]);
+    const [listLoading, setListLoading] = useState(true);
     const [editingId, setEditingId] = useState(null);
     const [message, setMessage] = useState({ text: "", type: "" });
     const [isLoading, setIsLoading] = useState(false);
+    const [allHolidays, setAllHolidays] = useState([]);
+    const [preview, setPreview] = useState(null);
+    const [savingCelebration, setSavingCelebration] = useState(null);
 
     const token = localStorage.getItem("token");
 
@@ -23,6 +37,56 @@ const HRHoliday = () => {
             setHolidays(res.data.holidays);
         } catch (err) {
             console.error(err);
+        } finally {
+            setListLoading(false);
+        }
+    };
+
+    // Every month, because a break can start in the month before the holiday.
+    const fetchAllHolidays = async () => {
+        try {
+            const res = await API.get("/holidays");
+            setAllHolidays(res.data.holidays || []);
+        } catch (err) {
+            console.error(err);
+        }
+    };
+
+    const refreshHolidays = () => {
+        setListLoading(true);
+        return fetchHolidays();
+    };
+
+    useEffect(() => {
+        fetchAllHolidays();
+    }, [holidays]);
+
+    const celebrationNote = (holiday, state) => {
+        if (state === "none") return "No celebration on this day";
+        if (state === "off") return "Celebration is off";
+        const day = indiaDayKey(holiday.date);
+        const shows = workingDayBefore(day, allHolidays.length ? allHolidays : holidays);
+        return shows === addDays(day, -1)
+            ? `Shows the day before, ${shortDay(shows)}`
+            : `Shows on the last working day, ${shortDay(shows)}`;
+    };
+
+    const toggleCelebration = async (holiday) => {
+        const enabled = celebrationState(holiday) !== "on";
+        setSavingCelebration(holiday._id);
+        try {
+            await API.patch(`/holidays/${holiday._id}/celebration`, { enabled });
+            setHolidays((list) => list.map((h) => h._id === holiday._id ? { ...h, celebration: enabled } : h));
+            showMessage(`Celebration for ${holiday.name} is ${enabled ? "on" : "off"}`, "success");
+        } catch (err) {
+            showMessage(
+                err.response?.status === 404 && !err.response.data?.message
+                    ? "The server needs its update before this switch can work"
+                    : err.response?.data?.message || "The switch could not be saved. Try again.",
+                "error"
+            );
+        } finally {
+            setSavingCelebration(null);
         }
     };
 
@@ -110,9 +174,12 @@ const HRHoliday = () => {
                             <p className="hr-subtitle">Manage company holidays & time-off calendar</p>
                         </div>
                     </div>
-                    <div className="hr-stat-pill">
-                        <span className="hr-stat-num">{holidays.length}</span>
-                        <span className="hr-stat-label">this month</span>
+                    <div className="page-actions">
+                        <RefreshButton onRefresh={refreshHolidays} />
+                        <div className="hr-stat-pill">
+                            <span className="hr-stat-num">{holidays.length}</span>
+                            <span className="hr-stat-label">this month</span>
+                        </div>
                     </div>
                 </div>
 
@@ -226,7 +293,9 @@ const HRHoliday = () => {
                                 <span className="hr-count-badge">{holidays.length}</span>
                             </div>
 
-                            {holidays.length === 0 ? (
+                            {listLoading ? (
+                                <ListSkeleton rows={3} avatar={false} />
+                            ) : holidays.length === 0 ? (
                                 <div className="hr-empty-state">
                                     <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="1.5">
                                         <rect x="3" y="4" width="18" height="18" rx="2" />
@@ -243,6 +312,7 @@ const HRHoliday = () => {
                                         const hDate = new Date(h.date);
                                         const dayName = hDate.toLocaleDateString("en-US", { weekday: "short" });
                                         const dayNum = hDate.getDate();
+                                        const celebration = celebrationState(h);
                                         return (
                                             <div key={h._id} className="hr-list-item" style={{ animationDelay: `${idx * 60}ms` }}>
                                                 <div className="hr-date-chip">
@@ -254,6 +324,30 @@ const HRHoliday = () => {
                                                     <p className="hr-holiday-full-date">
                                                         {hDate.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
                                                     </p>
+                                                    <div className="hr-celebration">
+                                                        {celebration !== "none" && (
+                                                            <>
+                                                                <button
+                                                                    type="button"
+                                                                    role="switch"
+                                                                    aria-checked={celebration === "on"}
+                                                                    aria-label={`Celebration for ${h.name}`}
+                                                                    className="hr-switch"
+                                                                    disabled={savingCelebration === h._id}
+                                                                    onClick={() => toggleCelebration(h)}
+                                                                />
+                                                                <button
+                                                                    type="button"
+                                                                    className="hr-preview-btn"
+                                                                    aria-label={`Preview the celebration for ${h.name}`}
+                                                                    onClick={() => setPreview(previewItems(h))}
+                                                                >
+                                                                    Preview
+                                                                </button>
+                                                            </>
+                                                        )}
+                                                        <span className="hr-celebration-note">{celebrationNote(h, celebration)}</span>
+                                                    </div>
                                                 </div>
                                                 <div className="hr-item-actions">
                                                     <button
@@ -293,7 +387,69 @@ const HRHoliday = () => {
                 </div>
             </div>
 
+            {preview && (
+                <QuietBoundary>
+                    <Suspense fallback={null}>
+                        <CelebrationPlayer items={preview} onDone={() => setPreview(null)} />
+                    </Suspense>
+                </QuietBoundary>
+            )}
+
             <style>{`
+                /* ───────── CELEBRATION ───────── */
+                .hr-celebration {
+                    display: flex;
+                    align-items: center;
+                    flex-wrap: wrap;
+                    gap: 6px 10px;
+                    margin-top: 8px;
+                }
+                .hr-celebration-note {
+                    font-size: 12px;
+                    font-weight: 500;
+                    color: var(--text-2);
+                }
+                .hr-switch {
+                    position: relative;
+                    width: 38px;
+                    height: 22px;
+                    flex-shrink: 0;
+                    border: none;
+                    border-radius: 11px;
+                    background: var(--text-3);
+                    cursor: pointer;
+                    transition: background 0.15s ease;
+                }
+                .hr-switch::after {
+                    content: "";
+                    position: absolute;
+                    top: 3px;
+                    left: 3px;
+                    width: 16px;
+                    height: 16px;
+                    border-radius: 50%;
+                    background: white;
+                    transition: transform 0.15s ease;
+                }
+                .hr-switch[aria-checked="true"] { background: var(--success); }
+                .hr-switch[aria-checked="true"]::after { transform: translateX(16px); }
+                .hr-switch:disabled { opacity: 0.6; cursor: wait; }
+                .hr-preview-btn {
+                    min-height: 26px;
+                    padding: 2px 12px;
+                    border: 1.5px solid var(--border-strong);
+                    border-radius: 8px;
+                    background: var(--surface);
+                    color: var(--text-1);
+                    font-family: inherit;
+                    font-size: 12px;
+                    font-weight: 600;
+                    cursor: pointer;
+                }
+                .hr-preview-btn:hover { background: var(--surface-2); }
+                .hr-switch:focus-visible,
+                .hr-preview-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
                 /* ───────── BASE ───────── */
                 .hr-holiday-page {
                     min-height: 100vh;

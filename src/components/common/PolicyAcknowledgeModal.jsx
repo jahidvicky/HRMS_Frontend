@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { MdPolicy, MdClose } from "react-icons/md";
 import API from "../../services/api";
+import { Skeleton } from "./Skeleton";
 import { sanitizePolicyHtml } from "../../utils/policyHtml";
 import "react-quill-new/dist/quill.snow.css";
 
@@ -63,7 +64,9 @@ const PolicyAcknowledgeModal = ({ policy, onClose, onSuccess }) => {
 
                 <div style={{ flex: 1, overflowY: "auto", padding: "20px" }}>
                     {fetching ? (
-                        <div style={{ textAlign: "center", padding: 40, color: "#888" }}>Loading policy...</div>
+                        <div role="status" aria-label="Loading">
+                            {["60%", "100%", "95%", "88%", "100%", "70%"].map((width, i) => <Skeleton key={i} width={width} style={{ marginBottom: 14 }} />)}
+                        </div>
                     ) : fullPolicy?.content ? (
                         <div
                             className="ql-editor"

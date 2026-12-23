@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
 import API, { BASE_URL } from "../../services/api";
+import { PrivateFileLink, PrivateImage, PrivatePdfFrame } from "../../components/common/PrivateFile";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const fmt = (d) =>
@@ -212,7 +214,7 @@ function FilePreviewBlock({ previewUrl, fileName, fileUrl, onRemove }) {
                 {/* PDF Preview */}
                 {isPdf && fileUrl ? (
                     <>
-                        <iframe
+                        <PrivatePdfFrame
                             src={fileUrl}
                             title="PDF Preview"
                             style={{
@@ -266,8 +268,8 @@ function FilePreviewBlock({ previewUrl, fileName, fileUrl, onRemove }) {
                                     flexShrink: 0,
                                 }}
                             >
-                                <a
-                                    href={fileUrl}
+                                <PrivateFileLink
+                                    url={fileUrl} name={fileName}
                                     download
                                     style={{
                                         padding: "6px 12px",
@@ -280,7 +282,7 @@ function FilePreviewBlock({ previewUrl, fileName, fileUrl, onRemove }) {
                                     }}
                                 >
                                     Download
-                                </a>
+                                </PrivateFileLink>
 
                                 {onRemove && (
                                     <button
@@ -406,7 +408,7 @@ function FilePreviewBlock({ previewUrl, fileName, fileUrl, onRemove }) {
                 <span style={{ fontSize: 12, color: "#4f46e5", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{fileName}</span>
             </div>
             <div style={{ display: "flex", gap: 8, flexShrink: 0, alignItems: "center" }}>
-                {fileUrl && <a href={fileUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} style={{ fontSize: 11, color: "#6366f1", textDecoration: "none" }}>View ↗</a>}
+                {fileUrl && <PrivateFileLink url={fileUrl} name={fileName} onClick={(e) => e.stopPropagation()} style={{ fontSize: 11, color: "#6366f1", textDecoration: "none" }}>View ↗</PrivateFileLink>}
                 {onRemove && (
                     <button onClick={(e) => { e.stopPropagation(); onRemove(); }} type="button" style={{ background: "none", border: "none", cursor: "pointer", padding: 0, color: "#a5b4fc" }}>
                         <svg style={{ width: 16, height: 16 }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -841,7 +843,7 @@ function DetailModal({ report, onClose }) {
                                     backgroundColor: "var(--surface-2)",
                                 }}
                             >
-                                <img
+                                <PrivateImage
                                     src={report.filePreview}
                                     alt="preview"
                                     style={{
@@ -915,11 +917,9 @@ function DetailModal({ report, onClose }) {
                                     </div>
 
                                     {/* Download Button */}
-                                    <a
-                                        href={report.fileUrl}
+                                    <PrivateFileLink
+                                        url={report.fileUrl} name={report.fileName}
                                         download
-                                        target="_blank"
-                                        rel="noreferrer"
                                         onClick={(e) => e.stopPropagation()}
                                         style={{
                                             padding: "7px 14px",
@@ -933,11 +933,11 @@ function DetailModal({ report, onClose }) {
                                         }}
                                     >
                                         Download
-                                    </a>
+                                    </PrivateFileLink>
                                 </div>
 
                                 {/* PDF Viewer */}
-                                <iframe
+                                <PrivatePdfFrame
                                     src={report.fileUrl}
                                     title="PDF Preview"
                                     style={{
@@ -1097,7 +1097,7 @@ function DetailModal({ report, onClose }) {
                         ×
                     </button>
 
-                    <img
+                    <PrivateImage
                         src={report.filePreview}
                         alt="fullscreen"
                         style={{
@@ -1167,39 +1167,35 @@ export default function DailyReports() {
 
 
 
-    useEffect(() => {
+    const checkTodayPunchIn = async () => {
+        try {
+            setAttendanceCheckLoading(true);
+            const res = await API.get("/attendance/today");
+            const attendance = res.data?.attendance;
 
-        const checkTodayPunchIn = async () => {
-            try {
-                setAttendanceCheckLoading(true);
-                const res = await API.get("/attendance/today");
-                const attendance = res.data?.attendance;
-
-                // Array response
-                if (Array.isArray(attendance)) {
-                    const validPunch = attendance.find(
-                        (a) => a.punchIn
-                    );
-                    setHasPunchedIn(!!validPunch);
-                }
-
-                // Single object response
-                else if (attendance?.punchIn) {
-                    setHasPunchedIn(true);
-                } else {
-                    setHasPunchedIn(false);
-                }
-
-            } catch (err) {
-                setHasPunchedIn(false);
-            } finally {
-                setAttendanceCheckLoading(false);
+            // Array response
+            if (Array.isArray(attendance)) {
+                const validPunch = attendance.find(
+                    (a) => a.punchIn
+                );
+                setHasPunchedIn(!!validPunch);
             }
-        };
 
-        checkTodayPunchIn();
+            // Single object response
+            else if (attendance?.punchIn) {
+                setHasPunchedIn(true);
+            } else {
+                setHasPunchedIn(false);
+            }
 
-    }, []);
+        } catch (err) {
+            setHasPunchedIn(false);
+        } finally {
+            setAttendanceCheckLoading(false);
+        }
+    };
+
+    useEffect(() => { checkTodayPunchIn(); }, []);
 
 
     // ── Fetch reports — FIX: backend returns { data: [...] } not { reports: [...] } ──
@@ -1353,16 +1349,19 @@ export default function DailyReports() {
 
             <div style={{ minHeight: "100vh", backgroundColor: "var(--surface-2)", padding: 24, fontFamily: "'Inter', 'Segoe UI', sans-serif" }}>
                 {/* Header */}
-                <div style={{ marginBottom: 24 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
-                        <div style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: "var(--text-1)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            <svg width="18" height="18" fill="none" stroke="var(--surface)" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 4H7a2 2 0 01-2-2V6a2 2 0 012-2h5l5 5v11a2 2 0 01-2 2z" />
-                            </svg>
+                <div className="page-header-row" style={{ marginBottom: 24 }}>
+                    <div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
+                            <div style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: "var(--text-1)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                                <svg width="18" height="18" fill="none" stroke="var(--surface)" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 4H7a2 2 0 01-2-2V6a2 2 0 012-2h5l5 5v11a2 2 0 01-2 2z" />
+                                </svg>
+                            </div>
+                            <h1 style={{ fontSize: 22, fontWeight: 800, color: "var(--text-1)", margin: 0, letterSpacing: "-0.02em" }}>Daily Reports</h1>
                         </div>
-                        <h1 style={{ fontSize: 22, fontWeight: 800, color: "var(--text-1)", margin: 0, letterSpacing: "-0.02em" }}>Daily Reports</h1>
+                        <p style={{ fontSize: 13, color: "var(--text-2)", marginTop: 0, marginBottom: 0, paddingLeft: 46 }}>Submit and track your daily task reports</p>
                     </div>
-                    <p style={{ fontSize: 13, color: "var(--text-2)", marginTop: 0, marginBottom: 0, paddingLeft: 46 }}>Submit and track your daily task reports</p>
+                    <RefreshButton onRefresh={() => Promise.all([fetchReports(), checkTodayPunchIn()])} />
                 </div>
 
                 {/* Stat Cards */}
@@ -1379,13 +1378,6 @@ export default function DailyReports() {
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px", borderBottom: "1px solid var(--surface-3)" }}>
                         <h2 style={{ fontSize: 14, fontWeight: 600, color: "var(--text-2)", margin: 0 }}>All Reports</h2>
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                            <button onClick={fetchReports} disabled={loading}
-                                style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 12px", borderRadius: 8, border: "1px solid var(--surface-3)", color: "#6b7280", fontSize: 14, backgroundColor: "transparent", cursor: "pointer", opacity: loading ? 0.4 : 1 }}>
-                                <svg style={{ width: 16, height: 16, animation: loading ? "spin 1s linear infinite" : "none" }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                                </svg>
-                                Refresh
-                            </button>
                             <select value={statusFilter} onChange={(e) => handleDropdownFilter(e.target.value)}
                                 style={{ fontSize: 14, border: "1px solid var(--surface-3)", borderRadius: 8, padding: "8px 12px", backgroundColor: "var(--surface)", color: "var(--text-2)", outline: "none", cursor: "pointer" }}>
                                 <option value="">All Status</option>

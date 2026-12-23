@@ -1,8 +1,9 @@
 import { useEffect, useState, useContext } from "react";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { SkeletonValue, TableSkeleton } from "../../components/common/Skeleton";
 import { AuthContext } from "../../context/AuthContext";
-import StopwatchLoader from "../../components/common/StopwatchLoader";
 
 // ─────────────────────────────────────────────
 //  Constants
@@ -230,31 +231,34 @@ const TeamAttendance = () => {
                         </p>
                     </div>
                     {/* Month/Year nav */}
-                    <div className="ta-nav">
-                        <button className="ta-nav-btn" onClick={() => viewMonth === 1 ? (setViewMonth(12), setViewYear(y => y - 1)) : setViewMonth(m => m - 1)}>‹</button>
-                        <select value={viewMonth} onChange={e => setViewMonth(Number(e.target.value))}>
-                            {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-                        </select>
-                        <select value={viewYear} onChange={e => setViewYear(Number(e.target.value))}>
-                            {Array.from({ length: 6 }, (_, i) => now.getFullYear() - 3 + i).map(y => <option key={y} value={y}>{y}</option>)}
-                        </select>
-                        <button className="ta-today-btn" onClick={() => { setViewMonth(now.getMonth() + 1); setViewYear(now.getFullYear()); }}>Today</button>
-                        <button className="ta-nav-btn" onClick={() => viewMonth === 12 ? (setViewMonth(1), setViewYear(y => y + 1)) : setViewMonth(m => m + 1)}>›</button>
+                    <div className="page-actions">
+                        <RefreshButton onRefresh={fetchData} />
+                        <div className="ta-nav">
+                            <button className="ta-nav-btn" onClick={() => viewMonth === 1 ? (setViewMonth(12), setViewYear(y => y - 1)) : setViewMonth(m => m - 1)}>‹</button>
+                            <select value={viewMonth} onChange={e => setViewMonth(Number(e.target.value))}>
+                                {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+                            </select>
+                            <select value={viewYear} onChange={e => setViewYear(Number(e.target.value))}>
+                                {Array.from({ length: 6 }, (_, i) => now.getFullYear() - 3 + i).map(y => <option key={y} value={y}>{y}</option>)}
+                            </select>
+                            <button className="ta-today-btn" onClick={() => { setViewMonth(now.getMonth() + 1); setViewYear(now.getFullYear()); }}>Today</button>
+                            <button className="ta-nav-btn" onClick={() => viewMonth === 12 ? (setViewMonth(1), setViewYear(y => y + 1)) : setViewMonth(m => m + 1)}>›</button>
+                        </div>
                     </div>
                 </div>
 
                 {/* Stats */}
                 <div className="ta-stats">
-                    <StatCard label="Team Size" value={data?.teamMembers?.length ?? "—"} color="#6366F1" sub="Total members" />
+                    <StatCard label="Team Size" value={loading ? <SkeletonValue /> : data?.teamMembers?.length ?? "—"} color="#6366F1" sub="Total members" />
                     <StatCard
                         label="Present Today"
-                        value={loading ? "—" : presentToday}
+                        value={loading ? <SkeletonValue /> : presentToday}
                         color="#22C55E"
                         sub={loading ? "" : `${halfDayToday} half · ${lateToday} late`}
                     />
-                    <StatCard label="Punched Out" value={loading ? "—" : punchedOut} color="#3B82F6" sub="Completed today" />
-                    <StatCard label="Absent" value={loading ? "—" : absent} color="#3B82F6" sub="After shift start" />
-                    <StatCard label="On Leave" value={loading ? "—" : onLeave} color="#A78BFA" sub="Today" />
+                    <StatCard label="Punched Out" value={loading ? <SkeletonValue /> : punchedOut} color="#3B82F6" sub="Completed today" />
+                    <StatCard label="Absent" value={loading ? <SkeletonValue /> : absent} color="#3B82F6" sub="After shift start" />
+                    <StatCard label="On Leave" value={loading ? <SkeletonValue /> : onLeave} color="#A78BFA" sub="Today" />
                 </div>
 
                 {/* Missed punch-out banner */}
@@ -310,7 +314,7 @@ const TeamAttendance = () => {
                     </span>
                 </div>
 
-                {loading && <StopwatchLoader />}
+                {loading && <div className="skl-card"><TableSkeleton rows={6} columns={6} /></div>}
 
                 {!loading && data?.teamMembers?.length === 0 && (
                     <div className="empty-box">

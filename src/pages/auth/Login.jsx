@@ -69,7 +69,7 @@ const Login = () => {
             );
 
             if (res.data.deviceToken && window.hrmsAgent?.setDeviceToken) {
-                await window.hrmsAgent.setDeviceToken(res.data.deviceToken).catch(() => {});
+                await window.hrmsAgent.setDeviceToken(res.data.deviceToken, res.data.user._id).catch(() => {});
             }
 
             login(res.data);

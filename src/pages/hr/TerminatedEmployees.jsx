@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { TableSkeleton } from "../../components/common/Skeleton";
 import { useNavigate } from "react-router-dom";
 
 const initials = (name) =>
@@ -12,19 +14,25 @@ const TerminatedEmployees = () => {
     const [search, setSearch] = useState("");
     const navigate = useNavigate();
 
+    const fetchEmployees = async () => {
+        try {
+            const res = await API.get("/users/terminated");
+            setEmployees(res.data.users || []);
+        } catch (err) {
+            console.error(err);
+        } finally {
+            setLoading(false);
+        }
+    };
+
     useEffect(() => {
-        const fetch = async () => {
-            try {
-                const res = await API.get("/users/terminated");
-                setEmployees(res.data.users || []);
-            } catch (err) {
-                console.error(err);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetch();
+        fetchEmployees();
     }, []);
+
+    const refreshEmployees = () => {
+        setLoading(true);
+        return fetchEmployees();
+    };
 
     const filtered = employees.filter(e =>
         e.name?.toLowerCase().includes(search.toLowerCase()) ||
@@ -35,13 +43,16 @@ const TerminatedEmployees = () => {
     return (
         <DashboardLayout>
             <div style={{ fontFamily: "'DM Sans', sans-serif", paddingBottom: 40 }}>
-                <div style={{ marginBottom: 24 }}>
-                    <h1 style={{ fontSize: "1.4rem", fontWeight: 800, color: "var(--text-1)" }}>
-                        Terminated Employees
-                    </h1>
-                    <p style={{ color: "var(--text-2)", fontSize: ".85rem", marginTop: 4 }}>
-                        All terminated and removed employees — full history preserved
-                    </p>
+                <div className="page-header-row" style={{ marginBottom: 24 }}>
+                    <div>
+                        <h1 style={{ fontSize: "1.4rem", fontWeight: 800, color: "var(--text-1)" }}>
+                            Terminated Employees
+                        </h1>
+                        <p style={{ color: "var(--text-2)", fontSize: ".85rem", marginTop: 4 }}>
+                            All terminated and removed employees — full history preserved
+                        </p>
+                    </div>
+                    <RefreshButton onRefresh={refreshEmployees} />
                 </div>
 
                 <div style={{ marginBottom: 16 }}>
@@ -58,7 +69,7 @@ const TerminatedEmployees = () => {
                 </div>
 
                 {loading ? (
-                    <p style={{ color: "var(--text-2)" }}>Loading...</p>
+                    <div className="skl-card"><TableSkeleton /></div>
                 ) : filtered.length === 0 ? (
                     <div style={{ textAlign: "center", padding: "3rem", color: "var(--text-2)" }}>
                         No terminated employees found

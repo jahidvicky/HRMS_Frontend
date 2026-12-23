@@ -1,8 +1,9 @@
 import { useEffect, useState, useRef } from "react";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { ListSkeleton, TableSkeleton } from "../../components/common/Skeleton";
 import { generatePayslipPDF } from "../../utils/payslipPDF";
-import StopwatchLoader from "../../components/common/StopwatchLoader";
 import Swal from "sweetalert2";
 
 import {
@@ -390,7 +391,7 @@ const EmployeePickerModal = ({ isOpen, onClose, employees, loading, onSelect }) 
                 </div>
 
                 <div style={{ padding: "1rem 1.5rem 1.5rem", overflowY: "auto", flex: 1 }}>
-                    {loading && <p style={{ color: "var(--text-3)", fontSize: ".85rem", textAlign: "center", padding: "1rem 0" }}>Loading employees…</p>}
+                    {loading && <ListSkeleton rows={5} />}
 
                     {!loading && filtered.length === 0 && (
                         <p style={{ color: "var(--text-3)", fontSize: ".85rem", textAlign: "center", padding: "1rem 0" }}>
@@ -1083,6 +1084,7 @@ const PayrollMgmt = () => {
                             Generate payslips, mark salaries as paid, and download records
                         </p>
                     </div>
+                    <RefreshButton onRefresh={fetchPayrolls} />
                 </div>
 
                 {/* Stats */}
@@ -1217,14 +1219,6 @@ const PayrollMgmt = () => {
                         </div>
                         <IconBtn
                             variant="ghost"
-                            onClick={fetchPayrolls}
-                            style={{ marginTop: "auto" }}
-                        >
-                            <FiRefreshCw size={14} />
-                            Refresh
-                        </IconBtn>
-                        <IconBtn
-                            variant="ghost"
                             onClick={handleRecalculateAll}
                             disabled={recalculating || draftPayrolls.length === 0}
                             title="Refresh attendance & salary figures for all draft payrolls in this period"
@@ -1238,7 +1232,7 @@ const PayrollMgmt = () => {
                         </IconBtn>
                     </div>
 
-                    {loading && <StopwatchLoader />}
+                    {loading && <TableSkeleton rows={8} columns={7} />}
 
                     {!loading && payrolls.length === 0 && (
                         <div style={{

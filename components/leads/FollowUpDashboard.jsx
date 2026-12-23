@@ -185,7 +185,7 @@ const FollowUpCard = ({ lead, variant, onComplete, onSnooze, loadingId }) => {
 }
 
 // ── Main FollowUpDashboard ────────────────────────────────────────────────────
-const FollowUpDashboard = () => {
+const FollowUpDashboard = ({ refreshKey }) => {
     const [data, setData] = useState(null)
     const [loading, setLoading] = useState(true)
     const [loadingId, setLoadingId] = useState(null)
@@ -211,7 +211,7 @@ const FollowUpDashboard = () => {
         } finally { setLoading(false) }
     }, [])
 
-    useEffect(() => { fetchData() }, [fetchData])
+    useEffect(() => { fetchData() }, [fetchData, refreshKey])
 
     const handleComplete = async (leadId) => {
         setLoadingId(leadId)

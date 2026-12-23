@@ -10,8 +10,11 @@ import {
     getAssetHistory,
 } from "../../services/assetsServices";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { ListSkeleton, PageSkeleton } from "../../components/common/Skeleton";
 import { HistoryTimeline } from "../../components/common/AssetShared";
-import API, { BASE_URL } from "../../services/api";
+import { PrivateImage } from "../../components/common/PrivateFile";
+import API from "../../services/api";
 
 // ─── Inline CSS ──────────────────────────────────────────────────────────────
 
@@ -126,9 +129,6 @@ if (!document.head.querySelector("style[data-am]")) {
     style.setAttribute("data-am", "1");
     document.head.appendChild(style);
 }
-
-const toUrl = (path) =>
-    !path ? "" : path.startsWith("http") ? path : `${BASE_URL}${path.startsWith("/api/") ? path : `/${path.replace(/^\//, "")}`}`;
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -492,47 +492,46 @@ export default function AssetManagement() {
 
 
 
-    useEffect(() => {
+    const fetchDropdowns = async () => {
+        try {
+            // ─── Fetch Employees ─────────────────────────────
+            const usersRes = await API.get("/users?role=employee,hr,manager&status=active");
 
-        const fetchData = async () => {
-            try {
-                // ─── Fetch Employees ─────────────────────────────
-                const usersRes = await API.get("/users?role=employee,hr,manager&status=active");
-
-                if (usersRes.data.success) {
-                    const activeEmployees = (usersRes.data.users || []).filter(
-                        (e) => (e.status || "").toLowerCase() === "active"
-                    );
-                    setEmployees(activeEmployees);
-                } else {
-                    setEmployees([]);
-                }
-
-                // ─── Fetch Departments ───────────────────────────
-                const deptRes = await API.get("/tasks/departments");
-
-                if (deptRes.data.success) {
-                    setDepartments([
-                        "All",
-                        ...(deptRes.data.departments || [])
-                    ]);
-                } else {
-                    setDepartments(["All"]);
-                }
-
-            } catch (error) {
-
-                console.error("Dropdown fetch error:", error);
+            if (usersRes.data.success) {
+                const activeEmployees = (usersRes.data.users || []).filter(
+                    (e) => (e.status || "").toLowerCase() === "active"
+                );
+                setEmployees(activeEmployees);
+            } else {
                 setEmployees([]);
-                setDepartments(["All"]);
-            } finally {
-                setListLoading(false);
             }
-        };
 
-        fetchData();
+            // ─── Fetch Departments ───────────────────────────
+            const deptRes = await API.get("/tasks/departments");
 
-    }, []);
+            if (deptRes.data.success) {
+                setDepartments([
+                    "All",
+                    ...(deptRes.data.departments || [])
+                ]);
+            } else {
+                setDepartments(["All"]);
+            }
+
+        } catch (error) {
+
+            console.error("Dropdown fetch error:", error);
+            setEmployees([]);
+            setDepartments(["All"]);
+        } finally {
+            setListLoading(false);
+        }
+    };
+
+    useEffect(() => { fetchDropdowns(); }, []);
+
+    // Reloads the employee list and the assets of the selected employee.
+    const refreshData = () => Promise.all([fetchDropdowns(), selectedEmpId ? handleSelectEmployee(selectedEmpId) : null]);
 
     // ─────────────────────────────────────────────────────────────────────────
     return (
@@ -540,13 +539,16 @@ export default function AssetManagement() {
             <div style={{ padding: "28px 28px 48px", maxWidth: 1040, margin: "0 auto" }}>
 
                 {/* ── Header ─────────────────────────────────────────────── */}
-                <div style={{ marginBottom: 28 }}>
-                    <h1 style={{ fontSize: 22, fontWeight: 700, color: "#1a202c", margin: 0 }}>
-                        Asset Management
-                    </h1>
-                    <p style={{ fontSize: 13, color: "var(--text-2)", margin: "4px 0 0" }}>
-                        Search by Employee ID to view and manage assigned assets
-                    </p>
+                <div className="page-header-row" style={{ marginBottom: 28 }}>
+                    <div>
+                        <h1 style={{ fontSize: 22, fontWeight: 700, color: "#1a202c", margin: 0 }}>
+                            Asset Management
+                        </h1>
+                        <p style={{ fontSize: 13, color: "var(--text-2)", margin: "4px 0 0" }}>
+                            Search by Employee ID to view and manage assigned assets
+                        </p>
+                    </div>
+                    <RefreshButton onRefresh={refreshData} />
                 </div>
 
                 {/* ── Employee selector ──────────────────────────────────── */}
@@ -593,14 +595,10 @@ export default function AssetManagement() {
                                     ))}
                             </select>
                         </div>
-
-                        {loading && (
-                            <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--text-2)", fontSize: 13, paddingTop: 20 }}>
-                                <Icon.Spinner /> Loading…
-                            </div>
-                        )}
                     </div>
                 </div>
+
+                {loading && <PageSkeleton cards={3} rows={4} />}
 
                 {/* ── Toast ──────────────────────────────────────────────── */}
                 {notif && (
@@ -916,9 +914,7 @@ export default function AssetManagement() {
                                 </span>
                             </div>
                             {historyLoading ? (
-                                <div style={{ display: "flex", gap: 10, alignItems: "center", color: "var(--text-2)", fontSize: 13.5 }}>
-                                    <Icon.Spinner /> Loading history…
-                                </div>
+                                <ListSkeleton rows={3} avatar={false} />
                             ) : historyModal.history?.length === 0 ? (
                                 <p style={{ color: "var(--text-3)", fontSize: 13.5 }}>No history found.</p>
                             ) : (
@@ -970,8 +966,8 @@ export default function AssetManagement() {
                         {/* Photo */}
                         {detailAsset.photoUrl && (
                             <div style={{ marginBottom: 18, textAlign: "center" }}>
-                                <img
-                                    src={toUrl(detailAsset.photoUrl.replace(/\\/g, "/"))}
+                                <PrivateImage
+                                    src={detailAsset.photoUrl}
                                     alt="Asset"
                                     style={{
                                         maxWidth: "100%", maxHeight: 180,

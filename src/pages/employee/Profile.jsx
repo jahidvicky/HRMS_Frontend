@@ -2,6 +2,8 @@ import { useContext, useState, useRef, useEffect } from "react";
 import { formatRole } from "../../utils/roleFormatter";
 import { AuthContext } from "../../context/AuthContext";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { FormSkeleton, Skeleton } from "../../components/common/Skeleton";
 import API, { BASE_URL, QR_CODE_URL } from "../../services/api";
 import Swal from "sweetalert2";
 
@@ -13,7 +15,6 @@ import {
     LuTriangleAlert, LuRefreshCw, LuSave, LuKeyRound, LuEye,
     LuEyeOff, LuChevronDown, LuFolder, LuInfo,
 } from "react-icons/lu";
-import StopwatchLoader from "../../components/common/StopwatchLoader";
 import { QRCodeSVG } from "qrcode.react";
 
 import EmployeeIDCard from "../../components/scanner/EmployeeIDCard";
@@ -245,7 +246,7 @@ const Btn = ({ loading, children, variant = "primary", size = "md", style, ...pr
             disabled={loading} {...props}
         >
             {loading
-                ? <StopwatchLoader />
+                ? <span className="btn-spinner" aria-hidden="true" />
                 : null}
             {children}
         </button>
@@ -457,62 +458,64 @@ export default function Profile() {
     const profileComplete = completionPct === 100;
 
     /* ── fetch govt id ── */
-    useEffect(() => {
-        (async () => {
-            setGovIdFetching(true);
-            try {
-                const res = await API.get("/users/me/government-id");
-                if (res.data.governmentIds) {
-                    const pan = res.data.governmentIds.pan || "";
-                    const aadhaar = res.data.governmentIds.aadhaar || "";
+    const fetchGovernmentIds = async () => {
+        setGovIdFetching(true);
+        try {
+            const res = await API.get("/users/me/government-id");
+            if (res.data.governmentIds) {
+                const pan = res.data.governmentIds.pan || "";
+                const aadhaar = res.data.governmentIds.aadhaar || "";
 
-                    setGovIds({ pan, aadhaar });
+                setGovIds({ pan, aadhaar });
 
-                    // ✅ ADD THIS
-                    if (pan && aadhaar) {
-                        setGovIdDone(true);
-                    }
+                // ✅ ADD THIS
+                if (pan && aadhaar) {
+                    setGovIdDone(true);
                 }
-            } catch { }
-            finally { setGovIdFetching(false); }
-        })();
-    }, []);
+            }
+        } catch { }
+        finally { setGovIdFetching(false); }
+    };
+
+    useEffect(() => { fetchGovernmentIds(); }, []);
 
 
-    useEffect(() => {
-        (async () => {
-            setDocsFetching(true);
-            try {
-                const res = await API.get("/users/me/documents");
-                if (res.data.documents) setDocs(res.data.documents);
-            } catch { }
-            finally { setDocsFetching(false); }
-        })();
-    }, []);
+    const fetchDocuments = async () => {
+        setDocsFetching(true);
+        try {
+            const res = await API.get("/users/me/documents");
+            if (res.data.documents) setDocs(res.data.documents);
+        } catch { }
+        finally { setDocsFetching(false); }
+    };
+
+    useEffect(() => { fetchDocuments(); }, []);
 
     /* ── fetch bank ── */
-    useEffect(() => {
-        (async () => {
-            setBankFetching(true);
-            try {
-                const res = await API.get("/users/me/bank-details");
-                if (res.data.bankDetails?.accountNumber) {
-                    const b = res.data.bankDetails;
-                    setBank({
-                        accountHolderName: b.accountHolderName || "",
-                        accountNumber: b.accountNumber || "",
-                        confirmAccountNumber: b.accountNumber || "",
-                        bankName: b.bankName || "",
-                        ifscCode: b.ifscCode || "",
-                        branchName: b.branchName || "",
-                        accountType: b.accountType || "savings",
-                    });
-                    setBankDone(true);
-                }
-            } catch { }
-            finally { setBankFetching(false); }
-        })();
-    }, []);
+    const fetchBankDetails = async () => {
+        setBankFetching(true);
+        try {
+            const res = await API.get("/users/me/bank-details");
+            if (res.data.bankDetails?.accountNumber) {
+                const b = res.data.bankDetails;
+                setBank({
+                    accountHolderName: b.accountHolderName || "",
+                    accountNumber: b.accountNumber || "",
+                    confirmAccountNumber: b.accountNumber || "",
+                    bankName: b.bankName || "",
+                    ifscCode: b.ifscCode || "",
+                    branchName: b.branchName || "",
+                    accountType: b.accountType || "savings",
+                });
+                setBankDone(true);
+            }
+        } catch { }
+        finally { setBankFetching(false); }
+    };
+
+    useEffect(() => { fetchBankDetails(); }, []);
+
+    const refreshProfile = () => Promise.all([refreshUser(), fetchGovernmentIds(), fetchDocuments(), fetchBankDetails()]);
 
     /* ── avatar upload ── */
     const handleAvatarPick = async (e) => {
@@ -577,25 +580,30 @@ export default function Profile() {
     };
 
     const openSupportingDocument = async (type, otherId = null) => {
-        // Open a tab synchronously from the click, then fetch a newly signed
-        // private URL so a token from the initial profile load cannot expire.
+        // Open synchronously to satisfy popup blockers, then stream the file
+        // through the authenticated API instead of navigating to an expiring URL.
         const preview = window.open("about:blank", "_blank");
         if (!preview) {
             await Swal.fire({ icon: "warning", title: "Pop-up blocked", text: "Allow pop-ups for HRMS, then click View again." });
             return;
         }
         try {
-            const { data } = await API.get("/users/me/documents");
-            const freshDocs = data.documents || {};
-            const document = otherId
-                ? (freshDocs.others || []).find(item => item._id === otherId)
-                : freshDocs[type];
-            if (!document?.url) throw new Error("This document is no longer available. Refresh your profile and try again.");
-            setDocs(freshDocs);
-            preview.location.replace(toUrl(document.url));
+            const fileEndpoint = otherId
+                ? `/users/me/documents/other/${encodeURIComponent(otherId)}/content`
+                : `/users/me/documents/${encodeURIComponent(type)}/content`;
+            const { data: fileBlob } = await API.get(fileEndpoint, { responseType: "blob" });
+            const objectUrl = URL.createObjectURL(fileBlob);
+            preview.location.replace(objectUrl);
+            window.setTimeout(() => URL.revokeObjectURL(objectUrl), 120_000);
         } catch (err) {
             preview.close();
-            await Swal.fire({ icon: "error", title: "Could not open document", text: err.response?.data?.message || err.message || "Please refresh your profile and try again." });
+            let message = "Please refresh your profile and try again.";
+            if (err.response?.data instanceof Blob) {
+                try { message = JSON.parse(await err.response.data.text()).message || message; } catch { /* use fallback */ }
+            } else {
+                message = err.response?.data?.message || err.message || message;
+            }
+            await Swal.fire({ icon: "error", title: "Could not open document", text: message });
         }
     };
 
@@ -1015,7 +1023,7 @@ export default function Profile() {
                                 {avatarPreview
                                     ? <img src={avatarPreview} alt="avatar" style={{ width: 60, height: 60, borderRadius: "50%", objectFit: "cover", border: `2.5px solid ${T.accent}` }} />
                                     : <div style={{ width: 60, height: 60, borderRadius: "50%", background: `linear-gradient(135deg,${T.accent},#9b89ff)`, display: "grid", placeItems: "center", color: "var(--surface)", fontSize: 20, fontWeight: 800, fontFamily: ff }}>{initials}</div>}
-                                {avatarLoading && <StopwatchLoader />}
+                                {avatarLoading && <Skeleton width={60} height={60} radius="50%" style={{ position: "absolute", inset: 0, opacity: .8 }} />}
                             </div>
                             <div style={{ flex: 1, minWidth: 0 }}>
                                 <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleAvatarPick} />
@@ -1190,7 +1198,7 @@ export default function Profile() {
                 </div>
 
                 {govIdFetching
-                    ? <StopwatchLoader />
+                    ? <FormSkeleton fields={2} />
                     : (
                         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
 
@@ -1238,7 +1246,7 @@ export default function Profile() {
                                 </p>
 
                                 {docsFetching
-                                    ? <StopwatchLoader />
+                                    ? <FormSkeleton fields={2} />
                                     : (
                                         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
 
@@ -1407,7 +1415,7 @@ export default function Profile() {
                 </div>
 
                 {bankFetching
-                    ? <StopwatchLoader />
+                    ? <FormSkeleton fields={6} />
                     : (
                         <div
                             style={{ display: "flex", flexDirection: "column", gap: 16 }}
@@ -1526,7 +1534,7 @@ export default function Profile() {
                             <div>
                                 <Btn onClick={handleBankSave} loading={bankLoading}>
                                     {bankLoading
-                                        ? <StopwatchLoader />
+                                        ? "Saving…"
                                         : bankDone
                                             ? <><LuRefreshCw size={13} /> Update Bank Details</>
                                             : <><LuSave size={13} /> Save Bank Details</>}
@@ -1644,6 +1652,8 @@ export default function Profile() {
             </style>
 
             <div style={{ maxWidth: 860, margin: "0 auto", padding: "0 0 48px", fontFamily: ff }}>
+
+                <div className="page-actions page-actions-top"><RefreshButton onRefresh={refreshProfile} /></div>
 
                 {/* ══ HERO ══ */}
                 <div style={{

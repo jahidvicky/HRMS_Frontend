@@ -1,6 +1,9 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import DashboardLayout from '../../components/layout/DashboardLayout'
-import API, { BASE_URL } from '../../services/api'
+import RefreshButton from '../../components/common/RefreshButton'
+import API from '../../services/api'
+import { PrivateFileLink, PrivateImage, PrivatePdfFrame } from '../../components/common/PrivateFile'
+import { openPrivateFile } from '../../utils/privateFiles'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -26,9 +29,8 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50]
 const getAvatarColor = (name = '') => AVATAR_COLORS[(name.charCodeAt(0) || 0) % AVATAR_COLORS.length]
 const getInitials = (name = '') => name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?'
 const fmtDate = d => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'
-const isPdf = (f = '') => f.toLowerCase().endsWith('.pdf')
-const isImage = (f = '') => /\.(png|jpg|jpeg|gif|webp)$/i.test(f)
-const fixPath = (f = '') => f.startsWith('/api/') ? `${BASE_URL}${f}` : `${BASE_URL}/${f.replace(/\\/g, '/').replace(/^\//, '')}`
+const isPdf = (f = '') => /\.pdf$/i.test(f.split('?')[0])
+const isImage = (f = '') => /\.(png|jpg|jpeg|gif|webp)$/i.test(f.split('?')[0])
 
 // ── Injected global styles ────────────────────────────────────────────────────
 const STYLES = `
@@ -212,21 +214,21 @@ function DetailModal({ report, onClose, onStatusChange, updating }) {
                                             </svg>
                                             <span style={{ fontSize: 13, fontWeight: 600, color: C.slate700 }}>PDF Attachment</span>
                                         </div>
-                                        <a href={fixPath(file)} download target="_blank" rel="noreferrer"
+                                        <PrivateFileLink url={file} download
                                             style={{ padding: '6px 12px', borderRadius: 7, background: C.indigo, color: C.white, fontSize: 12, fontWeight: 600, textDecoration: 'none' }}>
                                             Download
-                                        </a>
+                                        </PrivateFileLink>
                                     </div>
-                                    <iframe src={fixPath(file)} title="PDF Preview" style={{ width: '100%', height: 320, border: 'none', display: 'block' }} />
+                                    <PrivatePdfFrame src={file} title="PDF Preview" style={{ width: '100%', height: 320, border: 'none', display: 'block' }} />
                                 </div>
                             ) : isImage(file) ? (
-                                <img src={fixPath(file)} alt="Attachment" style={{ width: '100%', maxHeight: 220, objectFit: 'cover', borderRadius: 12, border: `1px solid ${C.slate200}` }} />
+                                <PrivateImage src={file} alt="Attachment" style={{ width: '100%', maxHeight: 220, objectFit: 'cover', borderRadius: 12, border: `1px solid ${C.slate200}` }} />
                             ) : (
                                 <div style={{ padding: '12px 14px', borderRadius: 10, border: `1px solid ${C.slate200}`, background: C.slate50, fontSize: 13, color: C.slate700, display: 'flex', alignItems: 'center', gap: 8 }}>
                                     <svg width="16" height="16" fill="none" stroke={C.slate500} viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
                                     </svg>
-                                    {file.split('\\').pop().split('/').pop()}
+                                    {file.split('?')[0].split('\\').pop().split('/').pop()}
                                 </div>
                             )}
                         </div>
@@ -313,7 +315,7 @@ function Lightbox({ src, onClose }) {
                 border: 'none', background: 'rgba(255,255,255,0.18)',
                 color: C.white, fontSize: 20, cursor: 'pointer',
             }}>✕</button>
-            <img src={src} alt="Preview" onClick={e => e.stopPropagation()} style={{
+            <PrivateImage src={src} alt="Preview" onClick={e => e.stopPropagation()} style={{
                 maxWidth: '90vw', maxHeight: '88vh', borderRadius: 14,
                 objectFit: 'contain', boxShadow: '0 24px 60px rgba(0,0,0,0.5)',
                 animation: 'mgr-popIn 0.2s ease',
@@ -499,9 +501,12 @@ const ManagerDailyReport = () => {
             <div style={{ minHeight: '100vh', background: C.pageBg, padding: 24, display: 'flex', flexDirection: 'column', gap: 20, boxSizing: 'border-box' }}>
 
                 {/* Page Header */}
-                <div>
-                    <h1 style={{ fontSize: 22, fontWeight: 700, color: C.slate900, margin: 0 }}>Daily Reports</h1>
-                    <p style={{ fontSize: 13, color: C.slate400, margin: '4px 0 0' }}>View and manage all employee daily reports</p>
+                <div className="page-header-row">
+                    <div>
+                        <h1 style={{ fontSize: 22, fontWeight: 700, color: C.slate900, margin: 0 }}>Daily Reports</h1>
+                        <p style={{ fontSize: 13, color: C.slate400, margin: '4px 0 0' }}>View and manage all employee daily reports</p>
+                    </div>
+                    <RefreshButton onRefresh={fetchReports} />
                 </div>
 
                 {/* Stat Cards */}
@@ -549,20 +554,6 @@ const ManagerDailyReport = () => {
                         </select>
 
                         <div style={{ flex: 1 }} />
-
-                        {/* Refresh */}
-                        <button className="mgr-btn" onClick={fetchReports} disabled={loading} style={{
-                            display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 14px',
-                            borderRadius: 9, border: `1px solid ${C.slate200}`, background: C.white,
-                            color: C.slate600, fontSize: 13, fontWeight: 600,
-                            cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.5 : 1, transition: 'all 0.15s',
-                        }}>
-                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                style={{ animation: loading ? 'mgr-spin 0.7s linear infinite' : 'none' }}>
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                            </svg>
-                            Refresh
-                        </button>
 
                         <span style={{ fontSize: 13, color: C.slate400, fontWeight: 500, whiteSpace: 'nowrap' }}>
                             {filtered.length} report{filtered.length !== 1 ? 's' : ''}
@@ -684,7 +675,7 @@ const ManagerDailyReport = () => {
                                         const fileCell = file ? (
                                             isPdf(file) ? (
                                                 <div className="mgr-file-thumb"
-                                                    onClick={e => { e.stopPropagation(); window.open(fixPath(file), '_blank') }}
+                                                    onClick={e => { e.stopPropagation(); openPrivateFile(file) }}
                                                     style={{ width: 40, height: 40, borderRadius: 9, border: `1px solid #fecdd3`, background: '#fff1f2', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', transition: 'all 0.15s' }}>
                                                     <svg width="18" height="18" fill="none" stroke="#e11d48" viewBox="0 0 24 24">
                                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
@@ -692,8 +683,8 @@ const ManagerDailyReport = () => {
                                                     </svg>
                                                 </div>
                                             ) : isImage(file) ? (
-                                                <img src={fixPath(file)} alt="File"
-                                                    onClick={e => { e.stopPropagation(); setLightbox(fixPath(file)) }}
+                                                <PrivateImage src={file} alt="File"
+                                                    onClick={e => { e.stopPropagation(); setLightbox(file) }}
                                                     className="mgr-file-thumb"
                                                     style={{ width: 40, height: 40, borderRadius: 9, objectFit: 'cover', border: `1px solid ${C.slate200}`, cursor: 'pointer', display: 'block', transition: 'all 0.15s' }} />
                                             ) : (

@@ -15,8 +15,11 @@ import {
     FileText,
     Pencil,
 } from "lucide-react";
-import API, { BASE_URL } from "../../services/api";
+import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { ListSkeleton } from "../../components/common/Skeleton";
+import { PrivateFileLink } from "../../components/common/PrivateFile";
 import Swal from "sweetalert2";
 
 /* ─── Status badge ──────────────────────────────────────────────── */
@@ -96,15 +99,10 @@ const formatLeaveDate = (value) => {
     }).format(date);
 };
 
-const toUrl = (path) => {
-    if (!path) return "";
-    if (/^https?:\/\//i.test(path)) return path;
-    return `${BASE_URL}${path.startsWith("/") ? "" : "/"}${path}`;
-};
-
 /* ─── Component ─────────────────────────────────────────────────── */
 const Leave = () => {
     const [leaves, setLeaves] = useState([]);
+    const [leavesLoading, setLeavesLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [success, setSuccess] = useState("");
     const [leaveBalance, setLeaveBalance] = useState(null);
@@ -128,6 +126,7 @@ const Leave = () => {
             const res = await API.get("/leave/my");
             setLeaves(res.data.leaves || []);
         } catch { /* silent */ }
+        finally { setLeavesLoading(false); }
     };
 
     const fetchLeaveBalance = async () => {
@@ -142,6 +141,11 @@ const Leave = () => {
         fetchLeaves();
         fetchLeaveBalance();
     }, []);
+
+    const refreshLeaves = () => {
+        setLeavesLoading(true);
+        return Promise.all([fetchLeaves(), fetchLeaveBalance()]);
+    };
 
     const estimateLeavePaidStatus = () => {
         if (!form.fromDate || !form.toDate || !leaveBalance) return null;
@@ -600,9 +604,12 @@ const Leave = () => {
                 }
             `}</style>
 
-            <div className="page-header">
-                <h1>Leave Management</h1>
-                <p>Apply for leave and track your requests</p>
+            <div className="page-header page-header-row">
+                <div>
+                    <h1>Leave Management</h1>
+                    <p>Apply for leave and track your requests</p>
+                </div>
+                <RefreshButton onRefresh={refreshLeaves} />
             </div>
 
             <div className="leave-grid">
@@ -855,9 +862,9 @@ const Leave = () => {
                             {editingLeaveId && leaves.find((leave) => leave._id === editingLeaveId)?.medicalCertificate?.uploaded && !removeDocument && !selectedDocument && (
                                 <div style={{ display: "flex", alignItems: "center", gap: ".5rem", marginTop: ".4rem", fontSize: ".78rem" }}>
                                     <FileText size={14} />
-                                    <a href={toUrl(leaves.find((leave) => leave._id === editingLeaveId).medicalCertificate.fileUrl)} target="_blank" rel="noreferrer">
+                                    <PrivateFileLink url={leaves.find((leave) => leave._id === editingLeaveId).medicalCertificate.fileUrl} name={leaves.find((leave) => leave._id === editingLeaveId).medicalCertificate.fileName}>
                                         {leaves.find((leave) => leave._id === editingLeaveId).medicalCertificate.fileName || "Current document"}
-                                    </a>
+                                    </PrivateFileLink>
                                     <button type="button" className="btn btn-sm" onClick={() => setRemoveDocument(true)}>Remove</button>
                                 </div>
                             )}
@@ -930,7 +937,9 @@ const Leave = () => {
                     </p>
 
 
-                    {leaves.length === 0 ? (
+                    {leavesLoading ? (
+                        <ListSkeleton rows={4} avatar={false} />
+                    ) : leaves.length === 0 ? (
                         <div className="lv-empty">
                             <CalendarDays size={32} strokeWidth={1.5} style={{ opacity: .3 }} />
                             <p>No leave requests yet</p>
@@ -1011,15 +1020,13 @@ const Leave = () => {
                                             {l.reason}
                                         </p>
                                         {l.medicalCertificate?.uploaded && l.medicalCertificate?.fileUrl && (
-                                            <a
-                                                href={toUrl(l.medicalCertificate.fileUrl)}
-                                                target="_blank"
-                                                rel="noreferrer"
+                                            <PrivateFileLink
+                                                url={l.medicalCertificate.fileUrl} name={l.medicalCertificate.fileName}
                                                 style={{ display: "inline-flex", alignItems: "center", gap: ".3rem", fontSize: ".78rem", marginTop: ".3rem" }}
                                             >
                                                 <FileText size={13} />
                                                 {l.medicalCertificate.fileName || "Supporting document"}
-                                            </a>
+                                            </PrivateFileLink>
                                         )}
                                     </div>
 

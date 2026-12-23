@@ -1,5 +1,13 @@
 import Swal from "sweetalert2";
 
+// Values below are written into a print window as HTML
+const escapeHtml = (value) =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
 // ─────────────────────────────────────────────────────────
 //  NUMBER TO WORDS  (Indian system)
 // ─────────────────────────────────────────────────────────
@@ -65,7 +73,7 @@ export const generatePayslipPDF = async (p) => {
       .map(([key, c]) => `
           <tr>
             <td style="padding:7px 10px;color:var(--text-2);font-size:13px;">
-              ${c.label || STRUCTURE_LABELS[key] || key}
+              ${escapeHtml(c.label || STRUCTURE_LABELS[key] || key)}
             </td>
             <td style="padding:7px 10px;color:var(--text-2);font-size:13px;text-align:right;">
               ${c.percent ? c.percent + "%" : "—"}
@@ -92,7 +100,7 @@ export const generatePayslipPDF = async (p) => {
         return `
             <tr>
               <td style="padding:7px 10px;color:var(--text-2);font-size:13px;">
-                ${label}
+                ${escapeHtml(label)}
               </td>
               <td style="padding:7px 10px;color:#dc2626;font-size:13px;text-align:right;">
                 −${fmt(c.amount)}
@@ -273,19 +281,19 @@ export const generatePayslipPDF = async (p) => {
   <div class="emp-section">
     <div class="emp-field">
       <div class="lbl">Employee Name</div>
-      <div class="val">${emp.name || "—"}</div>
+      <div class="val">${escapeHtml(emp.name || "—")}</div>
     </div>
     <div class="emp-field">
       <div class="lbl">Employee ID</div>
-      <div class="val">${emp.employeeId || "—"}</div>
+      <div class="val">${escapeHtml(emp.employeeId || "—")}</div>
     </div>
     <div class="emp-field">
       <div class="lbl">Designation</div>
-      <div class="val">${emp.designation || "—"}</div>
+      <div class="val">${escapeHtml(emp.designation || "—")}</div>
     </div>
     <div class="emp-field">
       <div class="lbl">Department</div>
-      <div class="val">${emp.department || "—"}</div>
+      <div class="val">${escapeHtml(emp.department || "—")}</div>
     </div>
     <div class="emp-field">
       <div class="lbl">Date of Joining</div>
@@ -305,37 +313,37 @@ export const generatePayslipPDF = async (p) => {
     ${emp.bankDetails?.accountNumber ? `
     <div class="emp-field">
       <div class="lbl">Bank Account</div>
-      <div class="val">xxxx${String(emp.bankDetails.accountNumber).slice(-4)}</div>
+      <div class="val">xxxx${escapeHtml(String(emp.bankDetails.accountNumber).slice(-4))}</div>
     </div>` : ""}
 
     ${emp.bankDetails?.bankName ? `
     <div class="emp-field">
       <div class="lbl">Bank Name</div>
-      <div class="val">${emp.bankDetails.bankName}</div>
+      <div class="val">${escapeHtml(emp.bankDetails.bankName)}</div>
     </div>` : ""}
 
     ${emp.bankDetails?.ifscCode ? `
     <div class="emp-field">
       <div class="lbl">IFSC Code</div>
-      <div class="val">${emp.bankDetails.ifscCode}</div>
+      <div class="val">${escapeHtml(emp.bankDetails.ifscCode)}</div>
     </div>` : ""}
 
     ${emp.governmentIds?.pan ? `
     <div class="emp-field">
       <div class="lbl">PAN</div>
-      <div class="val">${emp.governmentIds.pan}</div>
+      <div class="val">${escapeHtml(emp.governmentIds.pan)}</div>
     </div>` : ""}
 
     ${p.statutoryDeductions?.pf?.enabled && p.statutoryDeductions?.pf?.pfNumber ? `
     <div class="emp-field">
       <div class="lbl">PF / UAN Number</div>
-      <div class="val">${p.statutoryDeductions.pf.pfNumber}</div>
+      <div class="val">${escapeHtml(p.statutoryDeductions.pf.pfNumber)}</div>
     </div>` : ""}
 
     ${p.statutoryDeductions?.esi?.enabled && p.statutoryDeductions?.esi?.esiNumber ? `
     <div class="emp-field">
       <div class="lbl">ESI Number</div>
-      <div class="val">${p.statutoryDeductions.esi.esiNumber}</div>
+      <div class="val">${escapeHtml(p.statutoryDeductions.esi.esiNumber)}</div>
     </div>` : ""}
   </div>
 

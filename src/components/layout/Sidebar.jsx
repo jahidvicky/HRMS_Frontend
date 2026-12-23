@@ -21,6 +21,7 @@ import {
     MdInventory2,
     MdManageAccounts,
     MdSpaceDashboard,
+    MdSystemUpdateAlt,
 } from "react-icons/md";
 import {
     FaUserAlt,
@@ -264,6 +265,7 @@ const ICON_MAP = {
     assetsMgmt: MdManageAccounts,
     viewTasks: MdSpaceDashboard,
     policies: MdAssignment,
+    desktopVersions: MdSystemUpdateAlt,
 };
 
 const NavItem = ({ to, label, iconKey, onClick, collapsed }) => {
@@ -522,6 +524,7 @@ const Sidebar = ({ isOpen, onClose, collapsed }) => {
                             <NavItem to="/hr/sales-intelligence" label="Sales Intelligence" iconKey="salesIntelligence" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/hr/assets" label="Assets Management" iconKey="assetsMgmt" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/hr/activity-monitor" label="Activity Monitor" iconKey="scanLogs" onClick={onClose} collapsed={collapsed} />
+                            <NavItem to="/hr/desktop-versions" label="Desktop App Versions" iconKey="desktopVersions" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/hr/policies" label="Policy Management" iconKey="policies" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/hr/profile" label="Profile" iconKey="profile" onClick={onClose} collapsed={collapsed} />
                         </div>
@@ -557,6 +560,7 @@ const Sidebar = ({ isOpen, onClose, collapsed }) => {
                             <NavItem to="/manager-daily-report" label="Daily Report" iconKey="dailyReport" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/manager-assets" label="Assets Management" iconKey="assetsMgmt" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/manager-activity-monitor" label="Activity Monitor" iconKey="scanLogs" onClick={onClose} collapsed={collapsed} />
+                            <NavItem to="/manager/desktop-versions" label="Desktop App Versions" iconKey="desktopVersions" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/manager-policies" label="Policy Management" iconKey="policies" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/manager/profile" label="Profile" iconKey="profile" onClick={onClose} collapsed={collapsed} />
                         </div>
@@ -593,6 +597,7 @@ const Sidebar = ({ isOpen, onClose, collapsed }) => {
                             <NavItem to="/superadmin-daily-report" label="Daily Report" iconKey="dailyReport" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/superadmin-assets" label="Assets Management" iconKey="assetsMgmt" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/superadmin-activity-monitor" label="Activity Monitor" iconKey="scanLogs" onClick={onClose} collapsed={collapsed} />
+                            <NavItem to="/superadmin/desktop-versions" label="Desktop App Versions" iconKey="desktopVersions" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/superadmin-policies" label="Policy Management" iconKey="policies" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/superadmin/profile" label="Profile" iconKey="profile" onClick={onClose} collapsed={collapsed} />
                         </div>

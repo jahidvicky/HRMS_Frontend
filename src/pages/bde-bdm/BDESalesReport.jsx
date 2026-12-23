@@ -1,8 +1,9 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react'
 import DashboardLayout from '../../components/layout/DashboardLayout'
+import RefreshButton from '../../components/common/RefreshButton'
 import API from '../../services/api'
 import {
-    FiSearch, FiRefreshCw, FiX, FiChevronLeft, FiChevronRight,
+    FiSearch, FiX, FiChevronLeft, FiChevronRight,
     FiFileText, FiCheckCircle, FiXCircle, FiClock, FiAlertCircle,
     FiMessageSquare, FiCalendar, FiActivity, FiTrendingUp,
     FiEdit3, FiChevronDown,
@@ -787,9 +788,12 @@ const BDESalesReport = () => {
                             <p style={{ margin: 0, fontSize: 12, color: C.textMuted, fontWeight: 500 }}>Manage and track your assigned leads</p>
                         </div>
                     </div>
-                    <span style={{ fontSize: 12, color: C.textMuted, fontWeight: 600, background: C.white, padding: '5px 12px', borderRadius: 20, border: `1px solid ${C.slate200}` }}>
-                        {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
-                    </span>
+                    <div className="page-actions">
+                        <RefreshButton onRefresh={fetchLeads} />
+                        <span style={{ fontSize: 12, color: C.textMuted, fontWeight: 600, background: C.white, padding: '5px 12px', borderRadius: 20, border: `1px solid ${C.slate200}` }}>
+                            {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                        </span>
+                    </div>
                 </div>
 
                 {/* ── Stat Cards ── */}
@@ -839,14 +843,6 @@ const BDESalesReport = () => {
                             <span style={{ fontSize: 13, color: C.textSub, fontWeight: 600, whiteSpace: 'nowrap' }}>
                                 {filtered.length} lead{filtered.length !== 1 ? 's' : ''}
                             </span>
-                            <button className="action-btn" onClick={fetchLeads} disabled={loading} style={{
-                                display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 14px', borderRadius: 9,
-                                border: `1px solid ${C.slate200}`, background: C.white, color: C.textSub, fontSize: 13,
-                                fontWeight: 700, cursor: loading ? 'not-allowed' : 'pointer', fontFamily: 'inherit', opacity: loading ? 0.6 : 1,
-                            }}>
-                                <FiRefreshCw size={13} style={{ animation: loading ? 'spin 0.7s linear infinite' : 'none' }} />
-                                Refresh
-                            </button>
                         </div>
                     </div>
 

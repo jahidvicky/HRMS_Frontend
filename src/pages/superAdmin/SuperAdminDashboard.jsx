@@ -1,6 +1,9 @@
 import { useEffect, useState, useContext } from "react";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import FestivalCelebration from "../../celebrations/FestivalCelebration";
+import { SkeletonValue } from "../../components/common/Skeleton";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
 import EmployeeAvatar from "../../components/common/EmployeeAvatar";
@@ -262,92 +265,99 @@ const SuperAdminDashboard = () => {
         return () => clearTimeout(t);
     }, []);
 
-    useEffect(() => {
-        const fetchAll = async () => {
-            try {
-                const [
-                    dashRes,
-                    hrDashRes,
-                    leaveRes,
-                    attendRes,
-                    employeeRes,
-                    payrollRes,
-                    taskRes,
-                    ticketRes,
-                ] = await Promise.allSettled([
-                    API.get("/reports/dashboard"),
-                    API.get("/reports/hr-dashboard"),
-                    API.get("/leave/all?status=pending&limit=5"),
-                    API.get(`/attendance/hr-overview?month=${new Date().getMonth() + 1}&year=${new Date().getFullYear()}&limit=10`),
-                    API.get("/users?status=active"),
-                    API.get("/payroll/stats"),
-                    API.get("/tasks/stats"),
-                    API.get("/tickets?limit=5"),
-                ]);
+    const fetchAll = async () => {
+        try {
+            const [
+                dashRes,
+                hrDashRes,
+                leaveRes,
+                attendRes,
+                employeeRes,
+                payrollRes,
+                taskRes,
+                ticketRes,
+            ] = await Promise.allSettled([
+                API.get("/reports/dashboard"),
+                API.get("/reports/hr-dashboard"),
+                API.get("/leave/all?status=pending&limit=5"),
+                API.get(`/attendance/hr-overview?month=${new Date().getMonth() + 1}&year=${new Date().getFullYear()}&limit=10`),
+                API.get("/users?status=active"),
+                API.get("/payroll/stats"),
+                API.get("/tasks/stats"),
+                API.get("/tickets?limit=5"),
+            ]);
 
-                // Merge both dashboard responses so no field is missed
-                const hrData = hrDashRes.status === "fulfilled"
-                    ? (hrDashRes.value.data?.data ?? hrDashRes.value.data ?? {})
-                    : {};
-                const dashData = dashRes.status === "fulfilled"
-                    ? (dashRes.value.data?.data ?? dashRes.value.data ?? {})
-                    : {};
-                setStats({ ...dashData, ...hrData }); // hrDashboard fields win
+            // Merge both dashboard responses so no field is missed
+            const hrData = hrDashRes.status === "fulfilled"
+                ? (hrDashRes.value.data?.data ?? hrDashRes.value.data ?? {})
+                : {};
+            const dashData = dashRes.status === "fulfilled"
+                ? (dashRes.value.data?.data ?? dashRes.value.data ?? {})
+                : {};
+            setStats({ ...dashData, ...hrData }); // hrDashboard fields win
 
-                if (leaveRes.status === "fulfilled") {
-                    const d = leaveRes.value.data;
-                    setLeaveRequests(
-                        Array.isArray(d) ? d : d?.leaves || d?.data || []
-                    );
-                }
-
-                if (attendRes.status === "fulfilled") {
-                    const d = attendRes.value.data;
-                    const list =
-                        d?.todaySummary ||
-                        d?.today ||
-                        d?.attendance ||
-                        d?.records ||
-                        d?.data;
-                    setTeamAttendance(Array.isArray(list) ? list : Array.isArray(d) ? d : []);
-                }
-
-                if (employeeRes.status === "fulfilled") {
-                    const d = employeeRes.value.data;
-                    const list = d?.users || d?.employees || d?.data || (Array.isArray(d) ? d : []);
-                    setEmployees(list);
-                }
-
-                if (payrollRes.status === "fulfilled") {
-                    const raw = payrollRes.value.data;
-                    setPayrollStats(
-                        raw?.stats ?? raw?.data?.stats ?? raw?.data ?? raw ?? null
-                    );
-                }
-
-                if (taskRes.status === "fulfilled") {
-                    const raw = taskRes.value.data;
-                    setTaskStats(
-                        raw?.stats ?? raw?.data?.stats ?? raw?.data ?? raw ?? null
-                    );
-                }
-
-                if (ticketRes.status === "fulfilled") {
-                    const d = ticketRes.value.data;
-                    setTickets(
-                        Array.isArray(d) ? d : d?.tickets || d?.data || []
-                    );
-                }
-            } catch (err) {
-                setError(
-                    err.response?.data?.message || "Failed to load dashboard"
+            if (leaveRes.status === "fulfilled") {
+                const d = leaveRes.value.data;
+                setLeaveRequests(
+                    Array.isArray(d) ? d : d?.leaves || d?.data || []
                 );
-            } finally {
-                setLoading(false);
             }
-        };
+
+            if (attendRes.status === "fulfilled") {
+                const d = attendRes.value.data;
+                const list =
+                    d?.todaySummary ||
+                    d?.today ||
+                    d?.attendance ||
+                    d?.records ||
+                    d?.data;
+                setTeamAttendance(Array.isArray(list) ? list : Array.isArray(d) ? d : []);
+            }
+
+            if (employeeRes.status === "fulfilled") {
+                const d = employeeRes.value.data;
+                const list = d?.users || d?.employees || d?.data || (Array.isArray(d) ? d : []);
+                setEmployees(list);
+            }
+
+            if (payrollRes.status === "fulfilled") {
+                const raw = payrollRes.value.data;
+                setPayrollStats(
+                    raw?.stats ?? raw?.data?.stats ?? raw?.data ?? raw ?? null
+                );
+            }
+
+            if (taskRes.status === "fulfilled") {
+                const raw = taskRes.value.data;
+                setTaskStats(
+                    raw?.stats ?? raw?.data?.stats ?? raw?.data ?? raw ?? null
+                );
+            }
+
+            if (ticketRes.status === "fulfilled") {
+                const d = ticketRes.value.data;
+                setTickets(
+                    Array.isArray(d) ? d : d?.tickets || d?.data || []
+                );
+            }
+        } catch (err) {
+            setError(
+                err.response?.data?.message || "Failed to load dashboard"
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
         fetchAll();
     }, []);
+
+    const refreshDashboard = () => {
+        setLoading(true);
+        setError(null);
+        return fetchAll();
+    };
 
     const handleLeaveAction = async (leaveId, action) => {
         try {
@@ -423,7 +433,7 @@ const SuperAdminDashboard = () => {
         {
             title: "Total Employees",
             value: loading
-                ? "—"
+                ? <SkeletonValue />
                 : stats?.totalEmployees
                 ?? stats?.totalUsers
                 ?? stats?.total
@@ -436,7 +446,7 @@ const SuperAdminDashboard = () => {
         {
             title: "Present Today",
             value: loading
-                ? "—"
+                ? <SkeletonValue />
                 : stats?.presentToday
                 ?? stats?.present
                 ?? stats?.todayPresent
@@ -452,7 +462,7 @@ const SuperAdminDashboard = () => {
         {
             title: "Pending Leaves",
             value: loading
-                ? "—"
+                ? <SkeletonValue />
                 : stats?.pendingLeaves ??
                 leaveRequests.filter((l) => l.status === "pending").length ?? "—",
             accent: "amber",
@@ -462,7 +472,7 @@ const SuperAdminDashboard = () => {
         {
             title: "Open Tickets",
             value: loading
-                ? "—"
+                ? <SkeletonValue />
                 : stats?.openTickets ??
                 tickets.filter((t) => t.status !== "closed").length,
             accent: "red",
@@ -471,7 +481,7 @@ const SuperAdminDashboard = () => {
         },
         {
             title: "Payroll Paid (All Time)",
-            value: loading ? "—" : payrollDisplay,
+            value: loading ? <SkeletonValue /> : payrollDisplay,
             accent: "blue",
             sub: `${payrollPaidCount} paid · ${payrollDraftCount} draft · ${payrollTotal} total`,
             icon: FaMoneyBillWave,
@@ -479,7 +489,7 @@ const SuperAdminDashboard = () => {
         },
         {
             title: "Total Tasks",
-            value: loading ? "—" : taskStats?.total ?? stats?.totalTasks ?? "—",
+            value: loading ? <SkeletonValue /> : taskStats?.total ?? stats?.totalTasks ?? "—",
             accent: "indigo",
             sub: `${taskStats?.inProgress ?? taskStats?.in_progress ?? 0} in-progress · ${taskStats?.done ?? taskStats?.completed ?? 0} done`,
             icon: FaTasks,
@@ -489,6 +499,7 @@ const SuperAdminDashboard = () => {
     if (error)
         return (
             <DashboardLayout>
+                <div className="page-actions page-actions-top"><RefreshButton onRefresh={refreshDashboard} /></div>
                 <div style={{ padding: "2rem", color: "var(--danger)" }}>
                     {error}
                 </div>
@@ -497,6 +508,7 @@ const SuperAdminDashboard = () => {
 
     return (
         <DashboardLayout>
+            <FestivalCelebration ready />
             <style>{`
                 .mgr-root {
                     font-family: 'DM Sans', sans-serif;
@@ -898,6 +910,7 @@ const SuperAdminDashboard = () => {
                         </p>
                     </div>
                     <div className="mgr-btn-row">
+                        <RefreshButton onRefresh={refreshDashboard} />
                         <button
                             onClick={() =>
                                 navigate("/superadmin-payroll-management")

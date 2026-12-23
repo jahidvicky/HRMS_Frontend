@@ -1,10 +1,12 @@
 import { useEffect, useState, useContext } from "react";
-import API, { BASE_URL } from "../../services/api";
+import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { FormSkeleton, SkeletonValue, TableSkeleton } from "../../components/common/Skeleton";
 import { AuthContext } from "../../context/AuthContext";
-import StopwatchLoader from "../../components/common/StopwatchLoader";
 import Swal from "sweetalert2";
 import EmployeeAvatar from "../../components/common/EmployeeAvatar";
+import { PrivateFileLink } from "../../components/common/PrivateFile";
 
 import { formatRole } from "../../utils/roleFormatter";
 
@@ -19,9 +21,6 @@ const getDaysInMonth = (year, month) => {
     const m = month || new Date().getMonth() + 1;
     return new Date(y, m, 0).getDate();
 };
-
-const toUrl = (path) =>
-    !path ? "" : path.startsWith("http") ? path : `${BASE_URL}${path.startsWith("/api/") ? path : `/${path.replace(/^\//, "")}`}`;
 
 const getRoleLabel = (role) => formatRole(role);
 
@@ -627,9 +626,7 @@ const GovernmentIdTab = ({ employeeId }) => {
         }
     };
 
-    if (loading) return (
-        <StopwatchLoader />
-    );
+    if (loading) return <FormSkeleton />;
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
@@ -737,10 +734,8 @@ const GovernmentIdTab = ({ employeeId }) => {
                                 </div>
 
                                 <div style={{ display: "flex", gap: 8 }}>
-                                    <a
-                                        href={toUrl(d.url)}
-                                        target="_blank"
-                                        rel="noreferrer"
+                                    <PrivateFileLink
+                                        url={d.url} name={d.originalName}
                                         style={{
                                             fontSize: 12,
                                             color: "#6c63ff",
@@ -749,7 +744,7 @@ const GovernmentIdTab = ({ employeeId }) => {
                                         }}
                                     >
                                         View
-                                    </a>
+                                    </PrivateFileLink>
 
                                     {!d.verified && (
                                         <button
@@ -820,10 +815,8 @@ const GovernmentIdTab = ({ employeeId }) => {
                             </div>
 
                             <div style={{ display: "flex", gap: 8 }}>
-                                <a
-                                    href={toUrl(od.url)}
-                                    target="_blank"
-                                    rel="noreferrer"
+                                <PrivateFileLink
+                                    url={od.url} name={od.originalName}
                                     style={{
                                         fontSize: 12,
                                         color: "#6c63ff",
@@ -832,7 +825,7 @@ const GovernmentIdTab = ({ employeeId }) => {
                                     }}
                                 >
                                     View
-                                </a>
+                                </PrivateFileLink>
 
                                 {!od.verified && (
                                     <button
@@ -974,9 +967,7 @@ const BankDetailsTab = ({ employeeId }) => {
             : { borderColor: "#86efac", background: "#f0fdf4" };
     };
 
-    if (loading) return (
-        <StopwatchLoader />
-    );
+    if (loading) return <FormSkeleton />;
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
@@ -1434,7 +1425,7 @@ const SalaryStructureTab = ({ employeeId }) => {
         } finally { setSaving(false); }
     };
 
-    if (loading) return <StopwatchLoader />;
+    if (loading) return <FormSkeleton />;
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
@@ -1716,7 +1707,7 @@ const ShiftTab = ({ employeeId }) => {
 
     const isDefault = shift.type === "default";
 
-    if (loading) return <StopwatchLoader />;
+    if (loading) return <FormSkeleton />;
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
@@ -2930,11 +2921,14 @@ const Employees = () => {
             `}</style>
 
             <div className="emp-root">
-                <div className="page-header">
-                    <h1 style={{ color: "var(--text-1)" }}>{isTL ? "My Team" : "Employees"}</h1>
-                    <p style={{ color: "var(--text-1)", fontWeight: 500 }}>
-                        {isTL ? "View your team members" : "Manage your team members and their information"}
-                    </p>
+                <div className="page-header page-header-row">
+                    <div>
+                        <h1 style={{ color: "var(--text-1)" }}>{isTL ? "My Team" : "Employees"}</h1>
+                        <p style={{ color: "var(--text-1)", fontWeight: 500 }}>
+                            {isTL ? "View your team members" : "Manage your team members and their information"}
+                        </p>
+                    </div>
+                    <RefreshButton onRefresh={fetchEmployees} />
                 </div>
 
                 {/* {(isHR || isManager) && (
@@ -3000,7 +2994,7 @@ const Employees = () => {
                             </div>
                             <div>
                                 <div style={{ fontSize: "1.55rem", fontWeight: 800, color: stat.accent, lineHeight: 1 }}>
-                                    {stat.value}
+                                    {loading ? <SkeletonValue /> : stat.value}
                                 </div>
                                 <div style={{ fontSize: ".72rem", color: "var(--text-2)", fontWeight: 600, marginTop: ".2rem", textTransform: "uppercase", letterSpacing: ".4px" }}>
                                     {stat.label}
@@ -3117,7 +3111,7 @@ const Employees = () => {
                     </div>
 
                     {loading && (
-                        <StopwatchLoader />
+                        <TableSkeleton rows={8} columns={6} />
                     )}
 
                     {!loading && filtered.length === 0 && (
@@ -3415,11 +3409,10 @@ const Employees = () => {
                                                         </p>
                                                     </div>
                                                     <div style={{ display: "flex", gap: 8 }}>
-                                                        <a href={toUrl(d.url)}
-                                                            target="_blank" rel="noreferrer"
+                                                        <PrivateFileLink url={d.url} name={d.originalName}
                                                             style={{ fontSize: 12, color: "#6c63ff", fontWeight: 600, textDecoration: "none" }}>
                                                             View
-                                                        </a>
+                                                        </PrivateFileLink>
                                                         {!d.verified && (
                                                             <button
                                                                 style={{ fontSize: 12, fontWeight: 700, color: "#059669", background: "var(--success-bg)", border: "1px solid #6ee7b7", borderRadius: 6, padding: "3px 10px", cursor: "pointer" }}
@@ -3449,10 +3442,10 @@ const Employees = () => {
                                                     </p>
                                                 </div>
                                                 <div style={{ display: "flex", gap: 8 }}>
-                                                    <a href={toUrl(od.url)} target="_blank" rel="noreferrer"
+                                                    <PrivateFileLink url={od.url} name={od.originalName}
                                                         style={{ fontSize: 12, color: "#6c63ff", fontWeight: 600, textDecoration: "none" }}>
                                                         View
-                                                    </a>
+                                                    </PrivateFileLink>
                                                     {!od.verified && (
                                                         <button
                                                             style={{ fontSize: 12, fontWeight: 700, color: "#059669", background: "var(--success-bg)", border: "1px solid #6ee7b7", borderRadius: 6, padding: "3px 10px", cursor: "pointer" }}

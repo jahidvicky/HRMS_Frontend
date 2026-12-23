@@ -5,6 +5,7 @@ import AnnouncementForm from "../../components/announcements/AnnouncementForm";
 import AnnouncementCard from "../../components/announcements/AnnouncementCard";
 import AnalyticsModal from "../../components/announcements/AnalyticsModal";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
 
 const styles = `
   * { box-sizing: border-box; }
@@ -23,6 +24,8 @@ const styles = `
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
     margin-bottom: 30px;
     animation: fadeSlideDown 0.55s cubic-bezier(0.22,1,0.36,1) both;
   }
@@ -325,6 +328,7 @@ const AnnouncementsPage = () => {
                             <span className="ann-unread-badge">🔔 {unreadCount} unread</span>
                         )}
                         <span className="ann-count-badge">{data.length} Total</span>
+                        <RefreshButton onRefresh={() => Promise.all([fetchAnnouncements(), fetchUnreadCount(), fetchEmployees()])} />
                     </div>
                 </div>
 

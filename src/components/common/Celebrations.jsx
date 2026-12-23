@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { ListSkeleton, SkeletonValue } from "../../components/common/Skeleton";
 import API, { BASE_URL } from "../../services/api";
 import { formatRole } from "../../utils/roleFormatter";
 import {
@@ -1032,6 +1034,8 @@ const Celebrations = () => {
         fetchTemplates();
     }, []);
 
+    const refreshData = () => Promise.all([fetchData(), fetchUsers(), fetchTemplates()]);
+
     const handleSave = async (form, id) => {
         if (saving) return;   // ← prevent double submit
         if (!form.employeeId || !form.scheduledAt) {
@@ -1101,17 +1105,20 @@ const Celebrations = () => {
                         <h1 style={{ fontSize: "1.65rem", fontWeight: 700, letterSpacing: "-.5px", color: "var(--text-1)" }}>Upcoming Events </h1>
                         <p style={{ color: "var(--text-2)", fontSize: 14, marginTop: 4 }}>Manage birthdays, work anniversaries, and automated celebration emails.</p>
                     </div>
-                    <button className="create-btn-main" onClick={openCreate} style={{ background: "#5b4cf5", color: "#fff", border: "none", padding: "12px 20px", borderRadius: 12, fontWeight: 700, fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", gap: 8, transition: "background .2s" }}>
-                        <FaPlus /> Create Celebration
-                    </button>
+                    <div className="page-actions">
+                        <RefreshButton onRefresh={refreshData} />
+                        <button className="create-btn-main" onClick={openCreate} style={{ background: "#5b4cf5", color: "#fff", border: "none", padding: "12px 20px", borderRadius: 12, fontWeight: 700, fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", gap: 8, transition: "background .2s" }}>
+                            <FaPlus /> Create Celebration
+                        </button>
+                    </div>
                 </div>
 
                 {/* Stats */}
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14, marginBottom: 24 }}>
-                    <StatCard label="Upcoming (30 days)" value={upcomingEvents.length} icon={<FaBirthdayCake />} bg="rgba(124,58,237,.18)" color="#a78bfa" />
-                    <StatCard label="Scheduled Emails" value={scheduledCelebrations.length} icon={<FaEnvelope />} bg="rgba(59,130,246,.18)" color="#1d4ed8" />
-                    <StatCard label="Today's Celebrations" value={todayCount} icon={<FaBirthdayCake />} bg="rgba(34,197,94,.18)" color="#4ade80" />
-                    <StatCard label="Pending to Send" value={pendingCount} icon={<FaCalendarAlt />} bg="rgba(245,158,11,.18)" color="#92400e" />
+                    <StatCard label="Upcoming (30 days)" value={loading ? <SkeletonValue /> : upcomingEvents.length} icon={<FaBirthdayCake />} bg="rgba(124,58,237,.18)" color="#a78bfa" />
+                    <StatCard label="Scheduled Emails" value={loading ? <SkeletonValue /> : scheduledCelebrations.length} icon={<FaEnvelope />} bg="rgba(59,130,246,.18)" color="#1d4ed8" />
+                    <StatCard label="Today's Celebrations" value={loading ? <SkeletonValue /> : todayCount} icon={<FaBirthdayCake />} bg="rgba(34,197,94,.18)" color="#4ade80" />
+                    <StatCard label="Pending to Send" value={loading ? <SkeletonValue /> : pendingCount} icon={<FaCalendarAlt />} bg="rgba(245,158,11,.18)" color="#92400e" />
                 </div>
 
                 {/* Main grid */}
@@ -1129,9 +1136,7 @@ const Celebrations = () => {
                             </div>
                         </div>
                         {loading ? (
-                            <div style={{ textAlign: "center", padding: "36px 16px" }}>
-                                <FaSpinner style={{ fontSize: 24, animation: "spin 1s linear infinite", color: "#5b4cf5" }} />
-                            </div>
+                            <ListSkeleton rows={3} />
                         ) : upcomingEvents.length === 0 ? (
                             <EmptyState message="No upcoming events in the next 30 days" />
                         ) : (
@@ -1153,9 +1158,7 @@ const Celebrations = () => {
                             </div>
                         </div>
                         {loading ? (
-                            <div style={{ textAlign: "center", padding: "36px 16px" }}>
-                                <FaSpinner style={{ fontSize: 24, animation: "spin 1s linear infinite", color: "#5b4cf5" }} />
-                            </div>
+                            <ListSkeleton rows={3} />
                         ) : scheduledCelebrations.length === 0 ? (
                             <EmptyState message="No scheduled emails yet" />
                         ) : (

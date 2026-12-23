@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect, useState, useContext } from "react";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import FestivalCelebration from "../../celebrations/FestivalCelebration";
+import { SkeletonValue } from "../../components/common/Skeleton";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
 import {
@@ -172,18 +175,18 @@ const TLDashboard = () => {
     const [teamLoading, setTeamLoading] = useState(true);
     const [pendingLeaves, setPendingLeaves] = useState(0);
 
-    useEffect(() => {
+    const fetchDashboard = () => Promise.all([
         // 1. Personal dashboard stats
         API.get("/reports/dashboard")
             .then(res => setMyStats(res.data.data))
             .catch(console.error)
-            .finally(() => setMyLoading(false));
+            .finally(() => setMyLoading(false)),
 
         // 2. Team members (backend already filters by reportingTo for TL role)
         API.get("/users")
             .then(res => setTeamMembers(res.data.users || []))
             .catch(console.error)
-            .finally(() => setTeamLoading(false));
+            .finally(() => setTeamLoading(false)),
 
         // 3. Pending leave approvals for TL's team
         API.get("/leave/all?status=pending")
@@ -191,18 +194,26 @@ const TLDashboard = () => {
                 const leaves = res.data.leaves || res.data.data || [];
                 setPendingLeaves(leaves.length);
             })
-            .catch(console.error);
-    }, []);
+            .catch(console.error),
+    ]);
+
+    useEffect(() => { fetchDashboard(); }, []);
+
+    const refreshDashboard = () => {
+        setMyLoading(true);
+        setTeamLoading(true);
+        return fetchDashboard();
+    };
 
     const myCards = [
-        { title: "My Attendance", value: myLoading ? "—" : `${myStats.attendancePercentage}%`, color: "#4F46E5", icon: <FaChartLine />, sub: "This month" },
-        { title: "Present Days", value: myLoading ? "—" : myStats.presentDays, color: "#10B981", icon: <FaCalendarCheck />, sub: `${myStats.workingDays || 0} working days` },
-        { title: "Leaves Taken", value: myLoading ? "—" : myStats.leavesTaken, color: "#F59E0B", icon: <FaUmbrellaBeach />, sub: "Total approved" },
-        { title: "Late Days", value: myLoading ? "—" : myStats.lateDays, color: "#EF4444", icon: <FaClock />, sub: "This month" },
+        { title: "My Attendance", value: myLoading ? <SkeletonValue /> : `${myStats.attendancePercentage}%`, color: "#4F46E5", icon: <FaChartLine />, sub: "This month" },
+        { title: "Present Days", value: myLoading ? <SkeletonValue /> : myStats.presentDays, color: "#10B981", icon: <FaCalendarCheck />, sub: `${myStats.workingDays || 0} working days` },
+        { title: "Leaves Taken", value: myLoading ? <SkeletonValue /> : myStats.leavesTaken, color: "#F59E0B", icon: <FaUmbrellaBeach />, sub: "Total approved" },
+        { title: "Late Days", value: myLoading ? <SkeletonValue /> : myStats.lateDays, color: "#EF4444", icon: <FaClock />, sub: "This month" },
     ];
 
     const teamCards = [
-        { title: "Team Size", value: teamLoading ? "—" : teamMembers.length, color: "#4F46E5", icon: <FaUsers />, sub: "Direct reports" },
+        { title: "Team Size", value: teamLoading ? <SkeletonValue /> : teamMembers.length, color: "#4F46E5", icon: <FaUsers />, sub: "Direct reports" },
         { title: "Pending Leaves", value: pendingLeaves, color: "#F59E0B", icon: <FaClipboardList />, sub: "Awaiting your approval" },
     ];
 
@@ -223,7 +234,10 @@ const TLDashboard = () => {
         <>
             <style>{css}</style>
             <DashboardLayout>
+                {/* Employees and team leads see it on Attendance after punch in. Here only on a day off */}
+                <FestivalCelebration />
                 <div className="tl-root">
+                    <div className="page-actions page-actions-top"><RefreshButton onRefresh={refreshDashboard} /></div>
 
                     {/* HERO */}
                     <div className="tl-hero">
@@ -258,7 +272,7 @@ const TLDashboard = () => {
                             </div>
                             <div>
                                 <small className="tl-hero-label">Team Size</small>
-                                <h3 className="tl-hero-value">{teamLoading ? "—" : teamMembers.length}</h3>
+                                <h3 className="tl-hero-value">{teamLoading ? <SkeletonValue /> : teamMembers.length}</h3>
                             </div>
                         </div>
                     </div>

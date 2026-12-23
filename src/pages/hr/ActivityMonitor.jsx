@@ -2,6 +2,8 @@ import { useState, useEffect, useContext, useRef, useCallback } from "react";
 import API from "../../services/api";
 import { AuthContext } from "../../context/AuthContext";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { ListSkeleton } from "../../components/common/Skeleton";
 import socket from "../../socket";
 
 /* ── Duration formatter ── */
@@ -210,26 +212,6 @@ const barColor = (cat, isBrowser) => {
     return "linear-gradient(90deg,#9CA3AF,#4B5563)";
 };
 
-/* ── Refresh icon SVG ── */
-const RefreshIcon = ({ spinning }) => (
-    <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        style={{
-            width: 16, height: 16,
-            animation: spinning ? "am-spin 0.8s linear infinite" : "none",
-        }}
-    >
-        <path d="M23 4v6h-6" />
-        <path d="M1 20v-6h6" />
-        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
-    </svg>
-);
-
 /* ── Inline styles ── */
 const css = `
 .am-wrap * { box-sizing: border-box; font-family: 'DM Sans', sans-serif; }
@@ -262,6 +244,11 @@ const css = `
   flex: 1;
 }
 
+@media (max-width: 700px) {
+  .am-header { flex-wrap: wrap; }
+  .am-title { flex-basis: calc(100% - 40px); }
+}
+
 .am-live-dot {
   width: 8px; height: 8px;
   background: #16A34A;
@@ -280,27 +267,6 @@ const css = `
 }
 
 /* Refresh button */
-.am-refresh-btn {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 8px 16px;
-  background: var(--accent);
-  color: #fff;
-  border: none;
-  border-radius: 10px;
-  font-size: 13.5px;
-  font-weight: 600;
-  font-family: 'DM Sans', sans-serif;
-  cursor: pointer;
-  transition: background .2s, transform .15s, box-shadow .2s;
-  box-shadow: 0 2px 8px rgba(55,48,163,.30);
-  white-space: nowrap;
-}
-.am-refresh-btn:hover { background: #312E81; box-shadow: 0 4px 14px rgba(55,48,163,.40); transform: translateY(-1px); }
-.am-refresh-btn:active { transform: translateY(0); }
-.am-refresh-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
-
 /* Filters */
 .am-filters {
   display: flex;
@@ -1021,16 +987,6 @@ export default function ActivityMonitor() {
                     <div className="am-live-dot" />
                     <h1 className="am-title">Activity Monitor</h1>
                     <button
-                        className="am-refresh-btn"
-                        onClick={handleRefresh}
-                        disabled={loading}
-                        title="Refresh data"
-                    >
-                        <RefreshIcon spinning={loading} />
-                        Refresh
-                    </button>
-
-                    <button
                         onClick={() => setTimelineView(v => !v)}
                         style={{
                             display: "flex", alignItems: "center", gap: 7,
@@ -1078,6 +1034,8 @@ export default function ActivityMonitor() {
                     >
                         {streaming ? "⏹ Stop Live" : "📹 Live View"}
                     </button>
+
+                    <RefreshButton onRefresh={handleRefresh} loading={loading} />
                 </div>
 
                 {/* Filters */}
@@ -1122,9 +1080,7 @@ export default function ActivityMonitor() {
 
                 {/* Loading */}
                 {loading && (
-                    <div className="am-loading">
-                        <span /><span /><span />
-                    </div>
+                    <ListSkeleton rows={6} />
                 )}
 
                 {/* Empty */}

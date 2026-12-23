@@ -3,6 +3,8 @@ import API from "../../services/api";
 import socket from "../../socket";
 import { formatRole } from "../../utils/roleFormatter";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { ListSkeleton, SkeletonValue, TableSkeleton } from "../../components/common/Skeleton";
 import { AuthContext } from "../../context/AuthContext";
 import {
     HiOutlineUsers,
@@ -25,7 +27,6 @@ import {
     RiCalendarCheckLine,
     RiBuilding2Line,
 } from "react-icons/ri";
-import StopwatchLoader from "../../components/common/StopwatchLoader";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -397,6 +398,13 @@ const HRAttendanceOverview = () => {
         }
     }, [tab, selectedDate, dayWisePage, dayWiseSearch, dayWiseStatusFilter, dayWiseDeptFilter]);
 
+    // Reloads the monthly overview and the list of the open tab. Filters stay as they are.
+    const refreshPage = () => Promise.all([
+        fetchData(),
+        tab === "daywise" ? fetchDayWiseData() : null,
+        tab === "missed" && canManageMissingPunches ? fetchRecentMissingPunches() : null,
+    ]);
+
     const departments = useMemo(() => {
         const set = new Set();
         (data?.todaySummary || []).forEach(e => e.department && set.add(e.department));
@@ -598,62 +606,65 @@ const HRAttendanceOverview = () => {
                     </div>
 
                     {/* Month / Year nav */}
-                    <div className="hr-nav">
-                        <button
-                            className="hr-nav-btn"
-                            onClick={() =>
-                                viewMonth === 1
-                                    ? (setViewMonth(12),
-                                        setViewYear((y) => y - 1))
-                                    : setViewMonth((m) => m - 1)
-                            }
-                        >
-                            <HiOutlineChevronLeft size={16} />
-                        </button>
-                        <select
-                            value={viewMonth}
-                            onChange={(e) =>
-                                setViewMonth(Number(e.target.value))
-                            }
-                        >
-                            {MONTHS.map((m, i) => (
-                                <option key={m} value={i + 1}>
-                                    {m}
-                                </option>
-                            ))}
-                        </select>
-                        <select
-                            value={viewYear}
-                            onChange={(e) =>
-                                setViewYear(Number(e.target.value))
-                            }
-                        >
-                            {years.map((y) => (
-                                <option key={y} value={y}>
-                                    {y}
-                                </option>
-                            ))}
-                        </select>
-                        <button
-                            className="hr-today-btn"
-                            onClick={() => {
-                                setViewMonth(now.getMonth() + 1);
-                                setViewYear(now.getFullYear());
-                            }}
-                        >
-                            Today
-                        </button>
-                        <button
-                            className="hr-nav-btn"
-                            onClick={() =>
-                                viewMonth === 12
-                                    ? (setViewMonth(1),
-                                        setViewYear((y) => y + 1))
-                                    : setViewMonth((m) => m + 1)
-                            }
-                        >
-                            <HiOutlineChevronRight size={16} />
-                        </button>
+                    <div className="page-actions">
+                        <RefreshButton onRefresh={refreshPage} />
+                        <div className="hr-nav">
+                            <button
+                                className="hr-nav-btn"
+                                onClick={() =>
+                                    viewMonth === 1
+                                        ? (setViewMonth(12),
+                                            setViewYear((y) => y - 1))
+                                        : setViewMonth((m) => m - 1)
+                                }
+                            >
+                                <HiOutlineChevronLeft size={16} />
+                            </button>
+                            <select
+                                value={viewMonth}
+                                onChange={(e) =>
+                                    setViewMonth(Number(e.target.value))
+                                }
+                            >
+                                {MONTHS.map((m, i) => (
+                                    <option key={m} value={i + 1}>
+                                        {m}
+                                    </option>
+                                ))}
+                            </select>
+                            <select
+                                value={viewYear}
+                                onChange={(e) =>
+                                    setViewYear(Number(e.target.value))
+                                }
+                            >
+                                {years.map((y) => (
+                                    <option key={y} value={y}>
+                                        {y}
+                                    </option>
+                                ))}
+                            </select>
+                            <button
+                                className="hr-today-btn"
+                                onClick={() => {
+                                    setViewMonth(now.getMonth() + 1);
+                                    setViewYear(now.getFullYear());
+                                }}
+                            >
+                                Today
+                            </button>
+                            <button
+                                className="hr-nav-btn"
+                                onClick={() =>
+                                    viewMonth === 12
+                                        ? (setViewMonth(1),
+                                            setViewYear((y) => y + 1))
+                                        : setViewMonth((m) => m + 1)
+                                }
+                            >
+                                <HiOutlineChevronRight size={16} />
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -661,27 +672,27 @@ const HRAttendanceOverview = () => {
                 <div className="hr-stats">
                     <OvCard
                         label="Total Active"
-                        value={ov.totalActive ?? "—"}
+                        value={loading ? <SkeletonValue /> : ov.totalActive ?? "—"}
                         color="#6366F1"
                         Icon={HiOutlineUsers}
                     />
                     <OvCard
                         label="Punched In"
-                        value={ov.punchedIn ?? "—"}
+                        value={loading ? <SkeletonValue /> : ov.punchedIn ?? "—"}
                         color="#22C55E"
                         Icon={HiOutlineCheckCircle}
                         onClick={() => handleOvCardClick("present")}
                     />
                     <OvCard
                         label="Absent Today"
-                        value={ov.absentToday ?? "—"}
+                        value={loading ? <SkeletonValue /> : ov.absentToday ?? "—"}
                         color="#3B82F6"
                         Icon={HiOutlineXCircle}
                         onClick={() => handleOvCardClick("absent")}
                     />
                     <OvCard
                         label="On Leave"
-                        value={ov.onLeaveTodayCount ?? "—"}
+                        value={loading ? <SkeletonValue /> : ov.onLeaveTodayCount ?? "—"}
                         color="#A78BFA"
                         Icon={MdOutlineBeachAccess}
                         onClick={() => handleOvCardClick("leave")}
@@ -692,19 +703,19 @@ const HRAttendanceOverview = () => {
                 <div className="hr-stats-sec">
                     <OvCard
                         label="Punched Out"
-                        value={ov.punchedOut ?? "—"}
+                        value={loading ? <SkeletonValue /> : ov.punchedOut ?? "—"}
                         color="#3B82F6"
                         Icon={HiOutlineLogout}
                     />
                     <OvCard
                         label="Missed Punch Out"
-                        value={ov.missedPunchOut ?? "—"}
+                        value={loading ? <SkeletonValue /> : ov.missedPunchOut ?? "—"}
                         color="#F97316"
                         Icon={HiOutlineExclamationCircle}
                     />
                     <OvCard
                         label="Late Today"
-                        value={ov.lateToday ?? "—"}
+                        value={loading ? <SkeletonValue /> : ov.lateToday ?? "—"}
                         color="#F43F5E"
                         Icon={HiOutlineClock}
                         onClick={() => handleOvCardClick("late")}
@@ -885,9 +896,8 @@ const HRAttendanceOverview = () => {
                                 <h2 style={{ color: "var(--text-1)", fontSize: "1rem", marginBottom: 4 }}>Missing employee punches</h2>
                                 <p style={{ color: "var(--text-2)", fontSize: ".78rem" }}>Only missing punches from today and the previous four calendar days are listed. Enter the actual time and a reason; completed punches cannot be changed here.</p>
                             </div>
-                            <button className="hr-missed-punch-save" disabled={missingPunchLoading} onClick={fetchRecentMissingPunches}>Refresh</button>
                         </div>
-                        {missingPunchLoading ? <StopwatchLoader /> : missingPunchError ? (
+                        {missingPunchLoading ? <ListSkeleton rows={4} avatar={false} /> : missingPunchError ? (
                             <div role="alert" style={{ padding: 20, textAlign: "center", color: "var(--danger)" }}>{missingPunchError}</div>
                         ) : recentMissingPunches.length === 0 ? (
                             <div style={{ padding: 32, textAlign: "center", color: "var(--text-2)" }}>No missing employee punches need action.</div>
@@ -956,7 +966,7 @@ const HRAttendanceOverview = () => {
                             </select>
                         </div>
 
-                        {loading && <StopwatchLoader />}
+                        {loading && <div className="hr-card"><TableSkeleton rows={8} columns={6} /></div>}
 
                         {!loading && (
                             <div className="hr-card">
@@ -1120,7 +1130,7 @@ const HRAttendanceOverview = () => {
                             ))}
                         </div>
 
-                        {dayWiseLoading && <StopwatchLoader />}
+                        {dayWiseLoading && <div className="hr-card"><TableSkeleton rows={8} columns={6} /></div>}
 
                         {!dayWiseLoading && (
                             <div className="hr-card">

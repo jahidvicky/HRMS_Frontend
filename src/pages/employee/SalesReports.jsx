@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import Swal from 'sweetalert2'
 import DashboardLayout from '../../components/layout/DashboardLayout'
+import RefreshButton from '../../components/common/RefreshButton'
 import API from '../../services/api'
 
 /* ─── Design Tokens ──────────────────────────────────────────────────────────── */
@@ -1026,6 +1027,8 @@ const SalesReports = () => {
                     ))}
                 </div>
 
+                <div className="page-actions"><RefreshButton onRefresh={fetchLeads} /></div>
+
                 {/* ── Stat Cards ── */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12 }}>
                     <StatCard label="Total Reports" value={stats.total} topColor="#3b82f6" icon={BarChart3} loading={loading} active={filterStatus === ''} onClick={() => setFilterStatus('')} />
@@ -1093,19 +1096,6 @@ const SalesReports = () => {
                         <span style={{ fontSize: 12, color: C.ink500, fontWeight: 600, whiteSpace: 'nowrap' }}>
                             {filtered.length} report{filtered.length !== 1 ? 's' : ''}
                         </span>
-
-                        {/* Refresh */}
-                        <button onClick={fetchLeads} disabled={loading} className="btn-action" style={{
-                            display: 'inline-flex', alignItems: 'center', gap: 6,
-                            padding: '8px 14px', borderRadius: 8,
-                            border: `1.5px solid ${C.ink200}`, background: C.white,
-                            color: C.ink700, fontSize: 12, fontWeight: 600,
-                            cursor: loading ? 'not-allowed' : 'pointer',
-                            opacity: loading ? 0.6 : 1, fontFamily: 'inherit',
-                        }}>
-                            <RefreshCw size={12} style={{ animation: loading ? 'spin 0.7s linear infinite' : 'none' }} />
-                            Refresh
-                        </button>
 
                         {/* Add */}
                         <button onClick={openAdd} className="btn-action" style={{

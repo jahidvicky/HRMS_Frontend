@@ -132,7 +132,7 @@ const OpportunityRow = ({ type, count, highPriority, index }) => {
 /* ── SalesIntelligenceDashboard ──────────────────────────────────────────────
    Self-contained dashboard panel — drop into SalesIntelligence.jsx
 */
-const SalesIntelligenceDashboard = ({ onGenerateLeads, onRescoreAll }) => {
+const SalesIntelligenceDashboard = ({ onGenerateLeads, onRescoreAll, refreshKey }) => {
     const [data, setData] = useState(null)
     const [loading, setLoading] = useState(true)
     const [actionLoading, setActionLoading] = useState(null)
@@ -153,7 +153,7 @@ const SalesIntelligenceDashboard = ({ onGenerateLeads, onRescoreAll }) => {
         } finally { setLoading(false) }
     }, [])
 
-    useEffect(() => { fetchDashboard() }, [fetchDashboard])
+    useEffect(() => { fetchDashboard() }, [fetchDashboard, refreshKey])
 
     const handleRescoreAll = async () => {
         setActionLoading('rescore')

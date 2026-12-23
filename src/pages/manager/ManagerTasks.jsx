@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
 import { useNavigate } from "react-router-dom";
 
 /* ══════════════════════════════════════════════════════════════
@@ -1013,23 +1014,22 @@ const ManagerTasks = () => {
     }, [statusF, priorityF, deptF, tlF]);
 
     /* ── Fetch departments + TLs ── */
-    useEffect(() => {
-        const load = async () => {
-            try {
-                const [dRes, tlRes] = await Promise.allSettled([
-                    API.get("/tasks/departments"),
-                    API.get("/users?role=tl"),
-                ]);
-                if (dRes.status === "fulfilled")
-                    setDepartments(dRes.value.data.departments || []);
-                if (tlRes.status === "fulfilled") {
-                    const d = tlRes.value.data;
-                    setTlList(Array.isArray(d) ? d : d?.users || d?.data || []);
-                }
-            } catch { /* silent */ }
-        };
-        load();
+    const fetchFilterLists = useCallback(async () => {
+        try {
+            const [dRes, tlRes] = await Promise.allSettled([
+                API.get("/tasks/departments"),
+                API.get("/users?role=tl"),
+            ]);
+            if (dRes.status === "fulfilled")
+                setDepartments(dRes.value.data.departments || []);
+            if (tlRes.status === "fulfilled") {
+                const d = tlRes.value.data;
+                setTlList(Array.isArray(d) ? d : d?.users || d?.data || []);
+            }
+        } catch { /* silent */ }
     }, []);
+
+    useEffect(() => { fetchFilterLists(); }, [fetchFilterLists]);
 
     useEffect(() => { fetchStats(); }, [fetchStats]);
     useEffect(() => { fetchTasks(); }, [fetchTasks]);
@@ -1111,9 +1111,12 @@ const ManagerTasks = () => {
                             <h1>Task Management</h1>
                             <p>Full visibility into tasks across all departments, TLs and employees</p>
                         </div>
-                        <button className="mt-back-btn" onClick={() => navigate("/manager")}>
-                            <Ic d={IC.back} size={14} /> Dashboard
-                        </button>
+                        <div className="page-actions">
+                            <RefreshButton onRefresh={() => Promise.all([fetchStats(), fetchTasks(), fetchFilterLists()])} />
+                            <button className="mt-back-btn" onClick={() => navigate("/manager")}>
+                                <Ic d={IC.back} size={14} /> Dashboard
+                            </button>
+                        </div>
                     </div>
 
                     {/* ── Stat Cards ── */}

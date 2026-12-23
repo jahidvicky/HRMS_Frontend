@@ -55,6 +55,7 @@ const pageTitles = {
     "/hr/activity-monitor": "Activity Monitor",
     "/hr/policies": "Policy Management",
     "/hr/profile": "Profile",
+    "/hr/desktop-versions": "Desktop App Versions",
 
     // ── HR – Management ───────────────────────────────────────
     "/hr/leave-approval": "Leave Approvals",
@@ -81,6 +82,7 @@ const pageTitles = {
     "/manager-activity-monitor": "Activity Monitor",
     "/manager-assets": "Assets Management",
     "/manager/profile": "Profile",
+    "/manager/desktop-versions": "Desktop App Versions",
 
     // ── Manager – Management ──────────────────────────────────
     "/manager-leave-approval": "Leave Approvals",
@@ -93,6 +95,7 @@ const pageTitles = {
 
     // ── superadmin – Overview ────────────────────────────────────
     "/superadmin": "Super Admin Dashboard",
+    "/superadmin/desktop-versions": "Desktop App Versions",
     "/superadmin-employees": "Employees",
     "/superadmin-attendance": "Attendance Overview",
     "/superadmin-holidays": "Holiday Management",

@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
 import { getMyAssets, getAssetHistory, returnAsset } from "../../services/assetsServices";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { ListSkeleton, PageSkeleton } from "../../components/common/Skeleton";
 import { HistoryTimeline } from "../../components/common/AssetShared";
-import { BASE_URL } from "../../services/api";
+import { PrivateImage } from "../../components/common/PrivateFile";
 
 /* ─── Inject Styles ──────────────────────────────────────────────────────── */
 const injectStyles = () => {
@@ -312,9 +314,6 @@ const COND = {
     Fair: { bg: "#FEF9C3", color: "#854d0e", dot: "#ca8a04" },
 };
 
-const toUrl = (path) =>
-    !path ? "" : path.startsWith("http") ? path : `${BASE_URL}${path.startsWith("/api/") ? path : `/${path.replace(/^\//, "")}`}`;
-
 /* ─── SVG Icons ──────────────────────────────────────────────────────────── */
 const Icons = {
     Laptop: ({ size = 20 }) => (
@@ -508,8 +507,8 @@ function AssetDetailModal({ asset, onClose, onHistory, onReturn }) {
                     {/* Photo */}
                     {asset.photoUrl && (
                         <div style={{ marginBottom: 20 }}>
-                            <img
-                                src={toUrl(asset.photoUrl)}
+                            <PrivateImage
+                                src={asset.photoUrl}
                                 alt={asset.name}
                                 style={{
                                     width: "100%", maxHeight: 200, borderRadius: 12,
@@ -623,9 +622,7 @@ function HistoryModal({ modal, loading, onClose }) {
                         <CondBadge value={modal.asset.condition} />
                     </div>
                     {loading ? (
-                        <div style={{ display: "flex", gap: 10, alignItems: "center", color: "#334155", fontSize: 13, fontWeight: 600 }}>
-                            <Icons.Spin /> Loading history…
-                        </div>
+                        <ListSkeleton rows={3} avatar={false} />
                     ) : modal.history.length === 0 ? (
                         <div style={{ textAlign: "center", padding: "28px 0", color: "var(--text-3)" }}>
                             <Icons.Info size={28} />
@@ -815,7 +812,7 @@ export default function MyAssets() {
     const [returningId, setReturningId] = useState(null);
     const [returnError, setReturnError] = useState("");
 
-    useEffect(() => {
+    const fetchAssets = () =>
         getMyAssets()
             .then((res) => {
                 const payload = res.data?.employee ? res.data : res.data?.data;
@@ -823,7 +820,14 @@ export default function MyAssets() {
             })
             .catch(() => setError("Failed to load your assets. Please try again."))
             .finally(() => setLoading(false));
-    }, []);
+
+    useEffect(() => { fetchAssets(); }, []);
+
+    const refreshAssets = () => {
+        setLoading(true);
+        setError("");
+        return fetchAssets();
+    };
 
     const openHistory = async (asset) => {
         setHistoryModal({ asset, history: [] });
@@ -869,10 +873,7 @@ export default function MyAssets() {
     if (loading) {
         return (
             <DashboardLayout>
-                <div style={{ padding: 80, textAlign: "center", color: "#334155", display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}>
-                    <Icons.Spin size={28} />
-                    <span style={{ fontSize: 14, fontWeight: 600 }}>Loading your assets…</span>
-                </div>
+                <PageSkeleton cards={3} rows={4} />
             </DashboardLayout>
         );
     }
@@ -880,6 +881,7 @@ export default function MyAssets() {
     if (error) {
         return (
             <DashboardLayout>
+                <div className="page-actions page-actions-top"><RefreshButton onRefresh={refreshAssets} /></div>
                 <div style={{
                     margin: 16, padding: "18px 22px",
                     background: "var(--danger-bg)", border: "2px solid #FECDD3",
@@ -925,16 +927,19 @@ export default function MyAssets() {
             <div className="ma2-wrap ma2-page">
 
                 {/* ── Page Header ── */}
-                <div style={{ marginBottom: 24, animation: "ma2-rise .4s cubic-bezier(.22,1,.36,1) both" }}>
-                    <h1
-                        className="ma2-page-title"
-                        style={{ fontSize: 24, fontWeight: 800, color: "var(--text-1)", margin: 0, letterSpacing: "-.02em" }}
-                    >
-                        My Assets
-                    </h1>
-                    <p style={{ fontSize: 13.5, color: "var(--text-2)", margin: "5px 0 0", fontWeight: 500 }}>
-                        Equipment and accessories assigned to you by the company
-                    </p>
+                <div className="page-header-row" style={{ marginBottom: 24, animation: "ma2-rise .4s cubic-bezier(.22,1,.36,1) both" }}>
+                    <div>
+                        <h1
+                            className="ma2-page-title"
+                            style={{ fontSize: 24, fontWeight: 800, color: "var(--text-1)", margin: 0, letterSpacing: "-.02em" }}
+                        >
+                            My Assets
+                        </h1>
+                        <p style={{ fontSize: 13.5, color: "var(--text-2)", margin: "5px 0 0", fontWeight: 500 }}>
+                            Equipment and accessories assigned to you by the company
+                        </p>
+                    </div>
+                    <RefreshButton onRefresh={refreshAssets} />
                 </div>
 
                 {/* ── Stat Cards ── */}

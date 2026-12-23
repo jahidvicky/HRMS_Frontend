@@ -1,6 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Calendar from "react-calendar";
 import DashboardLayout from "../layout/DashboardLayout";
+import RefreshButton from "../common/RefreshButton";
+import CalendarPicker from "../common/CalendarPicker";
+import { ListSkeleton } from "../common/Skeleton";
 import API from "../../services/api";
 import { useTheme } from "../../hooks/useTheme";
 
@@ -103,49 +106,56 @@ const injectStyles = () => {
         line-height: 1.4;
     }
 
-    /* Navigation */
-    .hc2-cal-card .react-calendar__navigation {
+    /* Month and year bar */
+    .hc2-month-bar {
         display: flex;
         align-items: center;
+        justify-content: space-between;
+        gap: 8px;
         margin-bottom: 16px;
-        gap: 6px;
-        height: auto;
     }
-   .hc2-cal-card .react-calendar__navigation button {
-    background: var(--surface-3);
-    border: 2px solid var(--border);
-    border-radius: 9px;
-    min-width: 36px;
-    height: 36px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    color: var(--text-1);
-    padding: 0;
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    transition: background .13s, border-color .13s;
-}
-.hc2-cal-card .react-calendar__navigation button:hover:not(:disabled) {
-    background: var(--surface-2);
-    border-color: #1D9E75;
-    color: #1D9E75;
-}
-    .hc2-cal-card .react-calendar__navigation button:disabled {
-        opacity: .35;
-        cursor: not-allowed;
+    .hc2-month-bar-center {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 8px;
     }
-  .hc2-cal-card .react-calendar__navigation__label {
-    flex: 1;
-    font-size: clamp(13px, 2.5vw, 15.5px);
-    font-weight: 800;
-    color: var(--text-1);
-    border: none !important;
-    background: none !important;
-    pointer-events: none;
-    cursor: default;
-    letter-spacing: -.01em;
-}
+    .hc2-month-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 36px;
+        height: 36px;
+        padding: 0;
+        border-radius: 9px;
+        border: 2px solid var(--border);
+        background: var(--surface-3);
+        color: var(--text-1);
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background .13s, border-color .13s;
+    }
+    .hc2-month-btn.today { height: 34px; padding: 0 12px; color: var(--brand); background: var(--brand-light); }
+    .hc2-month-btn:hover { background: var(--surface-2); border-color: #1D9E75; color: #1D9E75; }
+
+    /* Month totals */
+    .hc2-totals {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+    .hc2-total {
+        padding: 8px 10px;
+        border-radius: 10px;
+        border: 1.5px solid var(--border);
+        background: var(--surface-2);
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--text-2);
+    }
+    .hc2-total strong { display: block; font-size: 17px; font-weight: 800; color: var(--text-1); }
 
     /* Weekday headers */
     .hc2-cal-card .react-calendar__month-view__weekdays {
@@ -363,11 +373,6 @@ const injectStyles = () => {
             padding: 14px;
             border-radius: 12px;
         }
-        .hc2-cal-card .react-calendar__navigation button {
-            min-width: 32px;
-            height: 32px;
-            border-radius: 7px;
-        }
         .hc2-cal-card .react-calendar__tile {
             border-radius: 7px;
             min-height: 32px;
@@ -386,10 +391,6 @@ const injectStyles = () => {
             width: 3px;
             height: 3px;
         }
-        .hc2-cal-card .react-calendar__navigation button {
-            min-width: 28px;
-            height: 28px;
-        }
         .hc2-legend {
             gap: 8px;
         }
@@ -399,30 +400,48 @@ const injectStyles = () => {
 };
 
 
+const startOfMonth = (date) => new Date(date.getFullYear(), date.getMonth(), 1);
+
+const getMonthTotals = (month, isHoliday) => {
+    const year = month.getFullYear();
+    const days = new Date(year, month.getMonth() + 1, 0).getDate();
+    let weekends = 0;
+    let working = 0;
+    for (let day = 1; day <= days; day++) {
+        const date = new Date(year, month.getMonth(), day);
+        if (date.getDay() === 0 || date.getDay() === 6) weekends++;
+        else if (!isHoliday(date)) working++;
+    }
+    return { days, weekends, working };
+};
+
 /* ─── Main Component ─────────────────────────────────────────────────────── */
 const HolidayCalendar = () => {
     const { theme } = useTheme();
-    const [calMonth, setCalMonth] = useState(new Date());
+    const [calMonth, setCalMonth] = useState(() => startOfMonth(new Date()));
     const [calValue, setCalValue] = useState(new Date());
-    const [value, setValue] = useState(new Date());
     const [holidays, setHolidays] = useState([]);
     const [selectedDate, setSelectedDate] = useState(null);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const latestRequest = useRef(0);
+
+    const fetchHolidays = async () => {
+        // Changing month quickly can make an older month's reply arrive last; only the newest one is used.
+        const request = ++latestRequest.current;
+        setLoading(true);
+        try {
+            const month = calMonth.getMonth() + 1;
+            const year = calMonth.getFullYear();
+            const res = await API.get(`/holidays?month=${month}&year=${year}`);
+            if (request === latestRequest.current) setHolidays(res.data.holidays);
+        } catch (err) {
+            console.error("Error fetching holidays", err);
+        } finally {
+            if (request === latestRequest.current) setLoading(false);
+        }
+    };
 
     useEffect(() => {
-        const fetchHolidays = async () => {
-            setLoading(true);
-            try {
-                const month = calMonth.getMonth() + 1;
-                const year = calMonth.getFullYear();
-                const res = await API.get(`/holidays?month=${month}&year=${year}`);
-                setHolidays(res.data.holidays);
-            } catch (err) {
-                console.error("Error fetching holidays", err);
-            } finally {
-                setLoading(false);
-            }
-        };
         fetchHolidays();
         injectStyles();
     }, [calMonth, theme]);
@@ -438,8 +457,13 @@ const HolidayCalendar = () => {
     };
 
     const handleActiveStartDateChange = ({ activeStartDate }) => {
-        if (activeStartDate) setCalMonth(activeStartDate);
+        if (activeStartDate) showMonth(activeStartDate);
     };
+
+    const showMonth = (date) => setCalMonth(startOfMonth(date));
+    const moveMonth = (step) => showMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() + step, 1));
+    const monthLabel = calMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    const totals = getMonthTotals(calMonth, isHoliday);
 
     const fmtShort = (d) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
@@ -482,11 +506,12 @@ const HolidayCalendar = () => {
                             Holiday Calendar
                         </h2>
                         <p style={{ fontSize: 12.5, color: "var(--text-2)", margin: "2px 0 0", fontWeight: 500 }}>
-                            {calMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                            {monthLabel}
                             {" — "}
                             {holidays.length} holiday{holidays.length !== 1 ? "s" : ""} this month
                         </p>
                     </div>
+                    <RefreshButton onRefresh={fetchHolidays} />
                 </div>
 
                 {/* ── Two-column layout (collapses on tablet/mobile) ── */}
@@ -494,8 +519,30 @@ const HolidayCalendar = () => {
 
                     {/* ── Calendar ── */}
                     <div className="hc2-cal-card hc2-rise" style={{ animationDelay: "60ms" }}>
+                        <div className="hc2-month-bar">
+                            <button type="button" className="hc2-month-btn" onClick={() => moveMonth(-1)} aria-label="Previous month">
+                                <Icons.ChevronLeft />
+                            </button>
+                            <div className="hc2-month-bar-center">
+                                <CalendarPicker
+                                    mode="month"
+                                    value={calMonth}
+                                    label={monthLabel}
+                                    ariaLabel="Choose month and year"
+                                    onPick={showMonth}
+                                />
+                                <button type="button" className="hc2-month-btn today" onClick={() => showMonth(new Date())}>
+                                    Today
+                                </button>
+                            </div>
+                            <button type="button" className="hc2-month-btn" onClick={() => moveMonth(1)} aria-label="Next month">
+                                <Icons.ChevronRight />
+                            </button>
+                        </div>
                         <Calendar
-                            value={value}
+                            value={calValue}
+                            activeStartDate={calMonth}
+                            showNavigation={false}
                             onChange={handleChange}
                             onActiveStartDateChange={handleActiveStartDateChange}
                             tileClassName={({ date, view }) => {
@@ -510,10 +557,6 @@ const HolidayCalendar = () => {
                                 if (view !== "month") return null;
                                 return isHoliday(date) ? <span className="hc2-tile-dot" /> : null;
                             }}
-                            prevLabel={<Icons.ChevronLeft />}
-                            nextLabel={<Icons.ChevronRight />}
-                            prev2Label={null}
-                            next2Label={null}
                         />
 
                         {/* Legend */}
@@ -622,8 +665,28 @@ const HolidayCalendar = () => {
                             )}
                         </div>
 
+                        {/* Whole month at a glance */}
+                        <div className="hc2-card hc2-rise" style={{ animationDelay: "150ms" }}>
+                            <div className="hc2-section-label">
+                                <Icons.CalendarDays size={12} />
+                                {monthLabel}
+                            </div>
+                            <div className="hc2-totals">
+                                {[
+                                    ["Total days", totals.days],
+                                    ["Holidays", loading ? "…" : holidays.length],
+                                    ["Weekend days", totals.weekends],
+                                    ["Working days", loading ? "…" : totals.working],
+                                ].map(([label, count]) => (
+                                    <div key={label} className="hc2-total"><strong>{count}</strong>{label}</div>
+                                ))}
+                            </div>
+                        </div>
+
                         {/* Holiday list card */}
                         <div className="hc2-card hc2-rise" style={{ animationDelay: "180ms" }}>
+
+                            {loading && <ListSkeleton rows={3} avatar={false} />}
 
                             {holidays.length === 0 && !loading && (
                                 <div style={{ textAlign: "center", padding: "18px 0" }}>
@@ -636,7 +699,7 @@ const HolidayCalendar = () => {
                                 </div>
                             )}
 
-                            {upcomingHolidays.length > 0 && (
+                            {!loading && upcomingHolidays.length > 0 && (
                                 <>
                                     <div className="hc2-section-label">
                                         <Icons.Clock size={12} />
@@ -680,7 +743,7 @@ const HolidayCalendar = () => {
                                 </>
                             )}
 
-                            {pastHolidays.length > 0 && (
+                            {!loading && pastHolidays.length > 0 && (
                                 <>
                                     <div className="hc2-section-label" style={{ marginTop: upcomingHolidays.length > 0 ? 14 : 0 }}>
                                         <Icons.History size={12} />

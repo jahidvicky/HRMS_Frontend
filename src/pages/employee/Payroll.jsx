@@ -1,6 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import CalendarPicker from "../../components/common/CalendarPicker";
+import { TableSkeleton } from "../../components/common/Skeleton";
 import Swal from "sweetalert2";
 
 const DownloadIcon = () => (
@@ -35,25 +38,38 @@ const Payroll = () => {
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(true);
     const [dlLoading, setDlLoading] = useState(null);
+    // null = every payslip; { year, month: null } = a whole year; { year, month: 1-12 } = one month
+    const [period, setPeriod] = useState(null);
+
+    const payslipMonths = useMemo(
+        () => new Set(data.map(p => `${Number(p.year)}-${Number(p.month)}`)),
+        [data]
+    );
+    const visiblePayslips = period
+        ? data.filter(p => Number(p.year) === period.year
+            && (!period.month || Number(p.month) === period.month))
+        : data;
+    const periodLabel = period && (period.month ? `${MONTHS[period.month - 1]} ${period.year}` : `${period.year}`);
+
+    const fetchPayrolls = async () => {
+        try {
+            const payrollRes = await API.get("/payroll/my");
+            setData(payrollRes.data.payrolls || []);
+        } catch (err) {
+            console.error(err);
+        } finally {
+            setLoading(false);
+        }
+    };
 
     useEffect(() => {
-        let cancelled = false;
-
-        const fetchAll = async () => {
-            try {
-                const payrollRes = await API.get("/payroll/my");
-                if (cancelled) return;
-                setData(payrollRes.data.payrolls || []);
-            } catch (err) {
-                console.error(err);
-            } finally {
-                if (!cancelled) setLoading(false);
-            }
-        };
-
-        fetchAll();
-        return () => { cancelled = true; };
+        fetchPayrolls();
     }, []);
+
+    const refreshPayrolls = () => {
+        setLoading(true);
+        return fetchPayrolls();
+    };
 
     const handleDownload = async (p) => {
         setDlLoading(p._id);
@@ -102,9 +118,12 @@ const Payroll = () => {
 
     return (
         <DashboardLayout>
-            <div className="page-header">
-                <h1>Payroll</h1>
-                <p>Your payslips and salary history</p>
+            <div className="page-header page-header-row">
+                <div>
+                    <h1>Payroll</h1>
+                    <p>Your payslips and salary history</p>
+                </div>
+                <RefreshButton onRefresh={refreshPayrolls} />
             </div>
 
             {!loading && data.length > 0 && (
@@ -117,7 +136,35 @@ const Payroll = () => {
             )}
 
             <div className="card">
-                <p className="fw-600" style={{ marginBottom: "1rem" }}>My Payslips</p>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginBottom: "1rem" }}>
+                    <p className="fw-600">My Payslips</p>
+                    {!loading && data.length > 0 && (
+                        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                            <CalendarPicker
+                                mode="month"
+                                value={period?.month ? new Date(period.year, period.month - 1, 1) : null}
+                                openAt={period ? new Date(period.year, 0, 1) : undefined}
+                                label={periodLabel || "All months"}
+                                ariaLabel="Filter by year and month"
+                                active={!!period}
+                                isMarked={(date) => payslipMonths.has(`${date.getFullYear()}-${date.getMonth() + 1}`)}
+                                onPick={(date) => setPeriod({ year: date.getFullYear(), month: date.getMonth() + 1 })}
+                                footer={({ shownDate, close }) => (
+                                    <button type="button" onClick={() => { setPeriod({ year: shownDate.getFullYear(), month: null }); close(); }}>
+                                        Show all of {shownDate.getFullYear()}
+                                    </button>
+                                )}
+                            />
+                            {period && (
+                                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPeriod(null)}>
+                                    Clear
+                                </button>
+                            )}
+                        </div>
+                    )}
+                </div>
+
+                {loading && <TableSkeleton rows={4} columns={4} />}
 
                 {!loading && data.length === 0 && (
                     <p style={{ color: "var(--text-3)", fontSize: ".875rem", textAlign: "center", padding: "2rem 0" }}>
@@ -125,7 +172,13 @@ const Payroll = () => {
                     </p>
                 )}
 
-                {!loading && data.length > 0 && (
+                {!loading && data.length > 0 && visiblePayslips.length === 0 && (
+                    <p style={{ color: "var(--text-3)", fontSize: ".875rem", textAlign: "center", padding: "2rem 0" }}>
+                        No payslips for {periodLabel}
+                    </p>
+                )}
+
+                {!loading && visiblePayslips.length > 0 && (
                     <div className="table-wrap">
                         <table className="table">
                             <thead>
@@ -137,7 +190,7 @@ const Payroll = () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                {data.map(p => {
+                                {visiblePayslips.map(p => {
                                     const monthLabel = getMonthLabel(p.month, p.year);
 
                                     return (

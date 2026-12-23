@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { ListSkeleton } from "../../components/common/Skeleton";
 import Swal from "sweetalert2";
 
 const roleBadge = (role) => {
@@ -60,7 +62,10 @@ const EmployeeLeaves = () => {
         setLoading(true);
         try {
             const res = await API.get("/leave/balances/all");
-            setEmployees(res.data.employees || []);
+            const list = res.data.employees || [];
+            setEmployees(list);
+            // Keep the open employee in step with the new figures.
+            setSelected(prev => prev && (list.find(e => e._id === prev._id) || prev));
         } catch { /* silent */ }
         finally { setLoading(false); }
     };
@@ -259,9 +264,12 @@ const EmployeeLeaves = () => {
                 }
             `}</style>
 
-            <div className="page-header">
-                <h1>Leave Balance Management</h1>
-                <p>View and update employee leave allocations</p>
+            <div className="page-header page-header-row">
+                <div>
+                    <h1>Leave Balance Management</h1>
+                    <p>View and update employee leave allocations</p>
+                </div>
+                <RefreshButton onRefresh={fetchEmployees} />
             </div>
 
             <div className="hlb-grid">
@@ -298,7 +306,7 @@ const EmployeeLeaves = () => {
                     </div>
 
                     {loading ? (
-                        <p className="hlb-empty">Loading employees…</p>
+                        <ListSkeleton rows={6} />
                     ) : filtered.length === 0 ? (
                         <p className="hlb-empty">No employees found</p>
                     ) : (

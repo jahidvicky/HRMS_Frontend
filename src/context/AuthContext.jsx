@@ -1,6 +1,6 @@
 import { createContext, useState, useEffect } from "react";
 import API from "../services/api";
-import StopwatchLoader from "../components/common/StopwatchLoader";
+import { AppSkeleton } from "../components/common/Skeleton";
 import { safeStorage } from "../utils/safeStorage";
 
 export const AuthContext = createContext();
@@ -159,7 +159,7 @@ export const AuthProvider = ({ children }) => {
     //  LOADING SCREEN
     // ─────────────────────────────────────────────
     if (checking) {
-        return <StopwatchLoader />;
+        return <AppSkeleton />;
     }
 
     const refreshUser = async () => {

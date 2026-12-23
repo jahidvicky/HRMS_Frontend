@@ -33,7 +33,7 @@ const GLOBAL_CSS = `
 .pq-btn:hover:not(:disabled) { transform: translateY(-1px); }
 `
 
-const PriorityQueue = ({ onLeadClick }) => {
+const PriorityQueue = ({ onLeadClick, refreshKey }) => {
     const [activeTab, setActiveTab] = useState('hot')
     const [leads, setLeads] = useState([])
     const [loading, setLoading] = useState(true)
@@ -58,7 +58,7 @@ const PriorityQueue = ({ onLeadClick }) => {
         } finally { setLoading(false) }
     }, [activeTab])
 
-    useEffect(() => { fetchLeads(activeTab) }, [activeTab])
+    useEffect(() => { fetchLeads(activeTab) }, [activeTab, refreshKey])
 
     const handleRescoreAll = async () => {
         setRescoring(true)

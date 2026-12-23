@@ -1109,3 +1109,373 @@ body {
     margin: 100px auto;
     width: 300px;
 }
+
+
+/* ── Page header with buttons on the right ──
+   ":root" is needed from here down: several pages have their own
+   ".xx-root * { margin: 0; padding: 0 }" reset that would win otherwise. */
+:root .page-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+:root .page-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-left: auto;
+}
+
+/* For pages that start with a banner instead of a title */
+:root .page-actions-top {
+    margin-bottom: 14px;
+}
+
+/* ── Refresh button ── */
+:root .refresh-data-btn {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-shrink: 0;
+    min-height: 34px;
+    padding: clamp(6px, 1.5vw, 8px) clamp(10px, 2.5vw, 14px);
+    border-radius: 9px;
+    border: 1.5px solid var(--text-3);
+    background: var(--surface);
+    font-size: clamp(.75rem, 2.5vw, .82rem);
+    color: var(--text-1);
+    cursor: pointer;
+    font-family: var(--font);
+    transition: all .15s;
+    white-space: nowrap;
+    touch-action: manipulation;
+}
+
+:root .refresh-data-btn:hover:not(:disabled) {
+    background: var(--surface-3);
+    border-color: #6B7280;
+}
+
+:root .refresh-data-btn:disabled {
+    opacity: .65;
+    cursor: not-allowed;
+}
+
+.refresh-data-icon.spinning,
+:root .btn-spinner {
+    animation: refresh-data-spin .8s linear infinite;
+}
+
+:root .btn-spinner {
+    display: inline-block;
+    width: 13px;
+    height: 13px;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+}
+
+@keyframes refresh-data-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* ── Skeleton loading ── */
+:root .skl {
+    display: block;
+    max-width: 100%;
+    background: linear-gradient(90deg, var(--surface-3) 25%, var(--border) 50%, var(--surface-3) 75%);
+    background-size: 200% 100%;
+    animation: skl-shimmer 1.4s ease-in-out infinite;
+}
+
+:root .skl-value {
+    display: inline-block;
+    width: 1.8em;
+    height: .8em;
+    border-radius: 6px;
+    vertical-align: middle;
+}
+
+@keyframes skl-shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+}
+
+:root .skl-table {
+    padding: 4px 16px;
+}
+
+:root .skl-table-row {
+    display: grid;
+    gap: 16px;
+    align-items: center;
+    padding: 15px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+:root .skl-table-row:last-child {
+    border-bottom: none;
+}
+
+:root .skl-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+:root .skl-list-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+}
+
+:root .skl-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+    gap: 18px;
+}
+
+:root .skl-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+:root .skl-card {
+    padding: 18px 20px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+}
+
+:root .skl-screen {
+    display: grid;
+    place-items: center;
+    min-height: 100vh;
+    padding: 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root .skl,
+    .refresh-data-icon.spinning,
+    :root .btn-spinner {
+        animation: none;
+    }
+}
+
+/* ── Calendar picker (components/common/CalendarPicker.jsx) ── */
+:root .cp-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 6px 12px;
+    border-radius: 9px;
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text-1);
+    font-family: var(--font);
+    font-size: .84rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+}
+
+:root .cp-trigger svg {
+    flex-shrink: 0;
+    color: var(--text-2);
+}
+
+:root .cp-trigger:hover {
+    background: var(--surface-3);
+}
+
+:root .cp-trigger:focus-visible,
+:root .cp-trigger[aria-expanded="true"],
+:root .cp-trigger.is-active {
+    border-color: var(--brand);
+    outline: none;
+}
+
+:root .cp-trigger.is-active {
+    background: var(--brand-light);
+}
+
+:root .cp-panel {
+    position: fixed;
+    z-index: 1100;
+    padding: 12px;
+    border-radius: 14px;
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface);
+    box-shadow: var(--shadow-lg);
+    font-family: var(--font);
+    color: var(--text-1);
+}
+
+:root .cp-panel .react-calendar {
+    width: 100%;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    line-height: 1.3;
+}
+
+:root .cp-panel .react-calendar button {
+    font-family: inherit;
+    cursor: pointer;
+}
+
+:root .cp-panel .react-calendar__navigation {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: auto;
+    margin: 0 0 8px;
+}
+
+:root .cp-panel .react-calendar__navigation button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text-1);
+}
+
+:root .cp-panel .react-calendar__navigation .react-calendar__navigation__label {
+    flex: 1;
+    font-size: .88rem;
+    font-weight: 700;
+}
+
+:root .cp-panel .react-calendar__navigation button:enabled:hover {
+    background: var(--surface-3);
+    border-color: var(--border-strong);
+}
+
+:root .cp-panel .react-calendar__navigation button:disabled {
+    background: transparent;
+    border-color: transparent;
+    cursor: default;
+}
+
+:root .cp-panel .react-calendar__month-view__weekdays__weekday {
+    padding: 4px 0;
+    text-align: center;
+    font-size: .66rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-2);
+}
+
+:root .cp-panel .react-calendar__month-view__weekdays__weekday abbr {
+    text-decoration: none;
+}
+
+:root .cp-panel .react-calendar__tile {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 34px;
+    padding: 0;
+    border: 1.5px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-1);
+    font-size: .8rem;
+    font-weight: 500;
+}
+
+:root .cp-panel .react-calendar__year-view .react-calendar__tile,
+:root .cp-panel .react-calendar__decade-view .react-calendar__tile {
+    height: 44px;
+    font-weight: 600;
+}
+
+:root .cp-panel .react-calendar__month-view__days__day--neighboringMonth,
+:root .cp-panel .react-calendar__decade-view__years__year--neighboringDecade {
+    color: var(--text-3);
+}
+
+:root .cp-panel .react-calendar__tile:enabled:hover,
+:root .cp-panel .react-calendar__tile:enabled:focus-visible {
+    background: var(--surface-3);
+    border-color: var(--border-strong);
+    outline: none;
+}
+
+:root .cp-panel .react-calendar__tile--now {
+    border-color: var(--brand);
+}
+
+:root .cp-panel .react-calendar__tile--active,
+:root .cp-panel .react-calendar__tile--hasActive,
+:root .cp-panel .react-calendar__tile--active:enabled:hover,
+:root .cp-panel .react-calendar__tile--hasActive:enabled:hover {
+    background: #4F46E5;
+    border-color: #4F46E5;
+    color: #fff;
+}
+
+:root .cp-panel .cp-dot {
+    position: absolute;
+    bottom: 4px;
+    left: 50%;
+    width: 5px;
+    height: 5px;
+    margin-left: -2.5px;
+    border-radius: 50%;
+    background: var(--success);
+}
+
+:root .cp-panel .react-calendar__tile--active .cp-dot {
+    background: #fff;
+}
+
+:root .cp-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+}
+
+:root .cp-footer button {
+    flex: 1;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface-2);
+    color: var(--text-1);
+    font-family: inherit;
+    font-size: .78rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+:root .cp-footer button:hover {
+    background: var(--surface-3);
+}

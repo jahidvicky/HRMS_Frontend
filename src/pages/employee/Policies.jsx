@@ -4,6 +4,8 @@ import PolicyAcknowledgeModal from "../../components/common/PolicyAcknowledgeMod
 import { FaCheckDouble } from "react-icons/fa";
 import { MdOutlineCheckBox, MdOutlineIndeterminateCheckBox } from "react-icons/md";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { ListSkeleton } from "../../components/common/Skeleton";
 import API from "../../services/api";
 import Swal from "sweetalert2";
 
@@ -94,20 +96,23 @@ const Policies = () => {
                             </p>
                         )}
                     </div>
-                    {/* Acknowledge All pending */}
-                    {pendingPolicies.length > 0 && (
-                        <button
-                            onClick={() => handleBulkAcknowledge(pendingPolicies.map(p => p._id))}
-                            style={{
-                                display: "flex", alignItems: "center", gap: 8,
-                                background: "#4f46e5", color: "var(--surface)", border: "none",
-                                padding: "9px 16px", borderRadius: 8, cursor: "pointer",
-                                fontWeight: 600, fontSize: "0.85rem",
-                            }}
-                        >
-                            <FaCheckDouble size={14} /> Acknowledge All
-                        </button>
-                    )}
+                    <div className="page-actions">
+                        <RefreshButton onRefresh={fetchPolicies} />
+                        {/* Acknowledge All pending */}
+                        {pendingPolicies.length > 0 && (
+                            <button
+                                onClick={() => handleBulkAcknowledge(pendingPolicies.map(p => p._id))}
+                                style={{
+                                    display: "flex", alignItems: "center", gap: 8,
+                                    background: "#4f46e5", color: "var(--surface)", border: "none",
+                                    padding: "9px 16px", borderRadius: 8, cursor: "pointer",
+                                    fontWeight: 600, fontSize: "0.85rem",
+                                }}
+                            >
+                                <FaCheckDouble size={14} /> Acknowledge All
+                            </button>
+                        )}
+                    </div>
                 </div>
 
                 {/* Filter tabs */}
@@ -166,7 +171,7 @@ const Policies = () => {
 
                 {/* List */}
                 {loading ? (
-                    <div style={{ textAlign: "center", padding: 40, color: "#888" }}>Loading policies...</div>
+                    <ListSkeleton rows={4} />
                 ) : filtered.length === 0 ? (
                     <div style={{ textAlign: "center", padding: 40, color: "#888" }}>No policies found.</div>
                 ) : (

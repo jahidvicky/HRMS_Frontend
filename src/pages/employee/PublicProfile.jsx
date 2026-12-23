@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import API, { BASE_URL } from "../../services/api";
+import RefreshButton from "../../components/common/RefreshButton";
+import { Skeleton } from "../../components/common/Skeleton";
 import logo from "../../assets/logo.png";
 
 import {
@@ -42,25 +44,14 @@ const ff = "'Plus Jakarta Sans', sans-serif";
 ════════════════════════════════════════ */
 function LoadingScreen() {
     return (
-        <div style={{
-            minHeight: "100vh", display: "grid", placeItems: "center",
-            background: "#f5f4f7", fontFamily: ff,
+        <div role="status" aria-label="Verifying employee" style={{
+            minHeight: "100vh", background: "#f5f4f7", padding: "24px 16px 48px",
         }}>
-            <style>{`
-                @keyframes spin { to { transform: rotate(360deg); } }
-                @keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
-                * { box-sizing: border-box; margin: 0; padding: 0; }
-            `}</style>
-            <div style={{ textAlign: "center", animation: "fadeUp .3s ease" }}>
-                <div style={{
-                    width: 44, height: 44,
-                    border: "3px solid #e4e1f0",
-                    borderTopColor: "#6c63ff",
-                    borderRadius: "50%",
-                    animation: "spin 0.7s linear infinite",
-                    margin: "0 auto 14px",
-                }} />
-                <p style={{ color: "#6b7280", fontSize: 13, fontWeight: 600 }}>Verifying employee…</p>
+            <div className="skl-card" style={{ maxWidth: 440, margin: "44px auto 0" }}>
+                <Skeleton width={96} height={96} radius="50%" style={{ margin: "12px auto 18px" }} />
+                <Skeleton width="55%" height={20} style={{ margin: "0 auto 10px" }} />
+                <Skeleton width="35%" height={12} style={{ margin: "0 auto 28px" }} />
+                {[1, 2, 3, 4, 5].map((row) => <Skeleton key={row} height={40} radius={10} style={{ marginBottom: 12 }} />)}
             </div>
         </div>
     );
@@ -148,24 +139,35 @@ export default function PublicProfile() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    useEffect(() => {
-        (async () => {
-            try {
-                const res = await API.get(`/public/employee/${employeeId}`);
-                setEmp(res.data.employee);
-            } catch (err) {
-                setError(
-                    err?.response?.data?.message ||
-                    "Employee not found or link is invalid."
-                );
-            } finally {
-                setLoading(false);
-            }
-        })();
-    }, [employeeId]);
+    const fetchEmployee = async () => {
+        try {
+            const res = await API.get(`/public/employee/${employeeId}`);
+            setEmp(res.data.employee);
+        } catch (err) {
+            setError(
+                err?.response?.data?.message ||
+                "Employee not found or link is invalid."
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => { fetchEmployee(); }, [employeeId]);
+
+    const refreshEmployee = () => {
+        setLoading(true);
+        setError(null);
+        return fetchEmployee();
+    };
 
     if (loading) return <LoadingScreen />;
-    if (error) return <ErrorScreen message={error} />;
+    if (error) return (
+        <>
+            <div style={{ position: "absolute", top: 16, right: 16 }}><RefreshButton onRefresh={refreshEmployee} /></div>
+            <ErrorScreen message={error} />
+        </>
+    );
 
     const theme = getTheme(emp.role);
     const initials = emp.name?.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2) || "?";
@@ -186,6 +188,7 @@ export default function PublicProfile() {
             `}</style>
 
             <div style={{ maxWidth: 440, margin: "0 auto" }}>
+                <div className="page-actions page-actions-top"><RefreshButton onRefresh={refreshEmployee} /></div>
 
                 {/* ── Verified tag ── */}
                 <div style={{

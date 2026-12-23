@@ -19,6 +19,9 @@ import {
 } from "react-icons/fa";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import FestivalCelebration from "../../celebrations/FestivalCelebration";
+import { SkeletonValue } from "../../components/common/Skeleton";
 import { useNavigate } from "react-router-dom";
 import { canShowBrainBreak } from "../../games/departmentQuest/access";
 
@@ -147,8 +150,7 @@ const EmployeeDashboard = () => {
     const [error, setError] = useState(null);
     const navigate = useNavigate();
 
-    useEffect(() => {
-
+    const fetchDashboard = () =>
         API.get("/reports/dashboard")
             .then((res) => {
 
@@ -175,7 +177,13 @@ const EmployeeDashboard = () => {
 
             });
 
-    }, []);
+    useEffect(() => { fetchDashboard(); }, []);
+
+    const refreshDashboard = () => {
+        setLoading(true);
+        setError(null);
+        return fetchDashboard();
+    };
 
 
     const formatTime = (time) => {
@@ -226,7 +234,7 @@ const EmployeeDashboard = () => {
         {
             id: 1,
             title: "Attendance",
-            value: loading ? "--" : `${stats.attendancePercentage}%`,
+            value: loading ? <SkeletonValue /> : `${stats.attendancePercentage}%`,
             subtitle: "Monthly Attendance",
             color: "#4F46E5",
             icon: <FaChartLine />
@@ -234,7 +242,7 @@ const EmployeeDashboard = () => {
         {
             id: 2,
             title: "Present Days",
-            value: loading ? "--" : stats.presentDays,
+            value: loading ? <SkeletonValue /> : stats.presentDays,
             subtitle: `${stats.workingDays} Working Days`,
             color: "#10B981",
             icon: <FaCheckCircle />
@@ -242,7 +250,7 @@ const EmployeeDashboard = () => {
         {
             id: 3,
             title: "Late Days",
-            value: loading ? "--" : stats.lateDays,
+            value: loading ? <SkeletonValue /> : stats.lateDays,
             subtitle: "This Month",
             color: "#EF4444",
             icon: <FaClock />
@@ -296,6 +304,7 @@ const EmployeeDashboard = () => {
 
     if (error) return (
         <DashboardLayout>
+            <div className="page-actions page-actions-top"><RefreshButton onRefresh={refreshDashboard} /></div>
             <p style={{ color: "red", padding: "2rem" }}>{error}</p>
         </DashboardLayout>
     );
@@ -304,7 +313,10 @@ const EmployeeDashboard = () => {
         <>
             <style>{css}</style>
             <DashboardLayout>
+                {/* Employees and team leads see it on Attendance after punch in. Here only on a day off */}
+                <FestivalCelebration />
                 <div className="emp-root">
+                    <div className="page-actions page-actions-top"><RefreshButton onRefresh={refreshDashboard} /></div>
                     <div className="emp-hero">
 
                         <h2

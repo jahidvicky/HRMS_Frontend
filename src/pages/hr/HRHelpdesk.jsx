@@ -1,9 +1,11 @@
 import { useEffect, useState, useMemo, useRef } from "react";
-import API, { BASE_URL } from "../../services/api";
+import API from "../../services/api";
 import { formatRole } from "../../utils/roleFormatter";
 import DashboardLayout from "../../components/layout/DashboardLayout";
-import StopwatchLoader from "../../components/common/StopwatchLoader";
+import RefreshButton from "../../components/common/RefreshButton";
+import { SkeletonValue } from "../../components/common/Skeleton";
 import Swal from "sweetalert2";
+import { PrivateFileLink, PrivateImage } from "../../components/common/PrivateFile";
 
 /* ─── Icons ──────────────────────────────────────────────────────────────── */
 const Icon = ({ d, size = 16, color = "currentColor" }) => (
@@ -631,9 +633,6 @@ const css = `
 const initials = (name = "") =>
     name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
 
-const toUrl = (path) =>
-    !path ? "" : path.startsWith("http") ? path : `${BASE_URL}${path.startsWith("/api/") ? path : `/${path.replace(/^\//, "")}`}`;
-
 const timeAgo = (date) => {
     const diff = (Date.now() - new Date(date)) / 1000;
     if (diff < 60) return "just now";
@@ -864,11 +863,9 @@ const HRThreadModal = ({ ticket: initialTicket, onClose, onUpdate, onDelete, hrS
                         </div>
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
                             {ticket.attachments.map((att, i) => (
-                                <a
+                                <PrivateFileLink
                                     key={i}
-                                    href={toUrl(att.url)}
-                                    target="_blank"
-                                    rel="noreferrer"
+                                    url={att.url} name={att.originalName}
                                     style={{
                                         display: "block", width: 80, height: 80,
                                         borderRadius: 8, overflow: "hidden",
@@ -878,12 +875,12 @@ const HRThreadModal = ({ ticket: initialTicket, onClose, onUpdate, onDelete, hrS
                                     onMouseEnter={(e) => e.currentTarget.style.transform = "scale(1.04)"}
                                     onMouseLeave={(e) => e.currentTarget.style.transform = "scale(1)"}
                                 >
-                                    <img
-                                        src={toUrl(att.url)}
+                                    <PrivateImage
+                                        src={att.url}
                                         alt={att.originalName}
                                         style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                                     />
-                                </a>
+                                </PrivateFileLink>
                             ))}
                         </div>
                     </>
@@ -1160,18 +1157,7 @@ const HRHelpdesk = () => {
                             <h1>Helpdesk Management</h1>
                             <p>Manage, assign and resolve employee tickets</p>
                         </div>
-                        <button
-                            onClick={() => { fetchTickets(); fetchStats(); }}
-                            style={{
-                                display: "flex", alignItems: "center", gap: 6,
-                                padding: "8px 14px", borderRadius: 8,
-                                border: "1.5px solid var(--border)", background: "var(--surface)",
-                                fontSize: ".82rem", color: "var(--text-2)",
-                                cursor: "pointer", fontFamily: "inherit",
-                            }}
-                        >
-                            <Icon d={icons.refresh} size={14} /> Refresh
-                        </button>
+                        <RefreshButton onRefresh={() => Promise.all([fetchTickets(), fetchStats(), fetchStaff()])} />
                     </div>
 
                     {/* Stats */}
@@ -1179,7 +1165,7 @@ const HRHelpdesk = () => {
                         {statCards.map((s) => (
                             <div key={s.label} className={`hr-stat ${s.color}`}>
                                 <div className="hr-stat-label">{s.label}</div>
-                                <div className="hr-stat-val">{statsLoading ? "—" : s.value}</div>
+                                <div className="hr-stat-val">{statsLoading ? <SkeletonValue /> : s.value}</div>
                             </div>
                         ))}
                     </div>
@@ -1246,7 +1232,7 @@ const HRHelpdesk = () => {
 
                     {/* Ticket list */}
                     <div className="hr-list">
-                        {loading && <StopwatchLoader />}
+                        {loading && [1, 2, 3, 4].map((row) => <SkeletonRow key={row} />)}
 
                         {!loading && filtered.length === 0 && (
                             <div className="hr-empty">

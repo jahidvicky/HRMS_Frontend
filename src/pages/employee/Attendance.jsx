@@ -1,6 +1,9 @@
 import { useEffect, useState, useMemo, useRef } from "react";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import FestivalCelebration from "../../celebrations/FestivalCelebration";
+import { Skeleton, SkeletonValue } from "../../components/common/Skeleton";
 import AttendanceModal from "../../components/common/AttendanceModal";
 import { Bar } from "react-chartjs-2";
 import * as XLSX from "xlsx";
@@ -15,6 +18,8 @@ import {
 } from "chart.js";
 import { useContext } from "react";
 import { AuthContext } from "../../context/AuthContext";
+import CalendarPicker from "../../components/common/CalendarPicker";
+import { indiaDayKey } from "../../utils/dayKey";
 import Swal from "sweetalert2";
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
@@ -197,8 +202,6 @@ const css = `
 .cal-nav-arrow { width:32px; height:32px; border-radius:8px; border:1.5px solid var(--border); background:var(--surface-2); display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-2); transition:all .15s; flex-shrink:0; }
 .cal-nav-arrow:hover { background:var(--surface-3); border-color:var(--border-strong); }
 .cal-nav-center { flex:1; display:flex; align-items:center; justify-content:center; gap:6px; }
-.cal-select { -webkit-appearance:none; appearance:none; border:1.5px solid var(--border); border-radius:8px; padding:5px 10px; font-size:.82rem; font-weight:600; color:var(--text-1); background:var(--surface-2); cursor:pointer; font-family:'DM Sans',sans-serif; outline:none; transition:border-color .15s; }
-.cal-select:focus { border-color:#6366F1; background:var(--surface); }
 .cal-today-btn { padding:5px 12px; border-radius:7px; font-size:.75rem; font-weight:700; border:1.5px solid var(--border-strong); background:var(--brand-light); color:var(--brand); cursor:pointer; font-family:'DM Sans',sans-serif; transition:all .15s; white-space:nowrap; }
 .cal-today-btn:hover { background:var(--surface-3); }
 
@@ -299,8 +302,6 @@ const LiveClock = () => {
 };
 
 const CalNav = ({ viewMonth, viewYear, onChange }) => {
-    const thisYear = new Date().getFullYear();
-    const years = Array.from({ length: 8 }, (_, i) => thisYear - 5 + i);
     const prev = () => viewMonth === 1 ? onChange(12, viewYear - 1) : onChange(viewMonth - 1, viewYear);
     const next = () => viewMonth === 12 ? onChange(1, viewYear + 1) : onChange(viewMonth + 1, viewYear);
     const goToday = () => { const n = new Date(); onChange(n.getMonth() + 1, n.getFullYear()); };
@@ -308,12 +309,13 @@ const CalNav = ({ viewMonth, viewYear, onChange }) => {
         <div className="cal-nav">
             <button className="cal-nav-arrow" onClick={prev}><Icon d={icons.chevL} size={14} /></button>
             <div className="cal-nav-center">
-                <select className="cal-select" value={viewMonth} onChange={e => onChange(Number(e.target.value), viewYear)}>
-                    {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-                </select>
-                <select className="cal-select" value={viewYear} onChange={e => onChange(viewMonth, Number(e.target.value))}>
-                    {years.map(y => <option key={y} value={y}>{y}</option>)}
-                </select>
+                <CalendarPicker
+                    mode="month"
+                    value={new Date(viewYear, viewMonth - 1, 1)}
+                    label={`${MONTHS[viewMonth - 1]} ${viewYear}`}
+                    ariaLabel="Choose month and year"
+                    onPick={(date) => onChange(date.getMonth() + 1, date.getFullYear())}
+                />
                 <button className="cal-today-btn" onClick={goToday}>Today</button>
             </div>
             <button className="cal-nav-arrow" onClick={next}><Icon d={icons.chevR} size={14} /></button>
@@ -332,6 +334,7 @@ const Attendance = () => {
     const now = new Date();
     const [todayRec, setTodayRec] = useState(null);
     const [monthly, setMonthly] = useState([]);
+    const [monthlyLoading, setMonthlyLoading] = useState(true);
     const [selected, setSelected] = useState(null);
     const [loadingIn, setLoadingIn] = useState(false);
     const [loadingOut, setLoadingOut] = useState(false);
@@ -482,6 +485,7 @@ const Attendance = () => {
             setMonthlySummary(r.data.summary || null);
         }
         catch { /* silent */ }
+        finally { setMonthlyLoading(false); }
     };
 
     // Normalize to midnight for clean date comparisons
@@ -552,6 +556,11 @@ const Attendance = () => {
         fetchHolidays(viewMonth, viewYear);
     }, [viewMonth, viewYear]);
 
+    const refreshAttendance = () => {
+        setMonthlyLoading(true);
+        return Promise.all([fetchToday(), fetchMonthly(viewMonth, viewYear), fetchHolidays(viewMonth, viewYear)]);
+    };
+
 
 
     const getDeviceInfo = async () => {
@@ -607,12 +616,13 @@ const Attendance = () => {
     });
 
 
-    // NEW — add this function
     const requestDeviceApprovalFlow = async (deviceUUID, productId) => {
         let extra = {};
         if (window.hrmsAgent?.getDeviceInfo) {
             try {
                 const info = await window.hrmsAgent.getDeviceInfo();
+                deviceUUID = deviceUUID || info?.deviceUUID || "";
+                productId = productId || info?.productId || "";
                 extra = { hostname: info?.hostname || "", os: info?.os || "" };
             } catch { /* ignore — HR can still identify by deviceUUID/productId */ }
         }
@@ -633,14 +643,16 @@ const Attendance = () => {
         if (!isConfirmed) return;
 
         try {
+            const heldToken = await window.hrmsAgent?.getDeviceToken?.(user?._id);
             const response = await API.post("/device-approvals/request", {
                 deviceUUID,
                 productId,
                 ...extra,
+                deviceToken: heldToken || null,
                 reason: reason || "",
             });
             if (response.data.deviceToken && window.hrmsAgent?.setDeviceToken) {
-                await window.hrmsAgent.setDeviceToken(response.data.deviceToken);
+                await window.hrmsAgent.setDeviceToken(response.data.deviceToken, user?._id);
             }
             Swal.fire({
                 icon: "success",
@@ -658,13 +670,40 @@ const Attendance = () => {
         }
     };
 
+    const showDeviceNotApproved = async (msg, deviceUUID = "", productId = "") => {
+        // Only the desktop app can store an approval. A request sent from a
+        // normal browser would be approved but still never work.
+        if (!window.hrmsAgent?.setDeviceToken) {
+            Swal.fire({
+                icon: "warning",
+                title: "Device Not Approved",
+                text: isMobileBrowser
+                    ? msg
+                    : "Open HRMS from the HRMS Monitor icon near the Windows clock and punch in or out there. A normal browser only works on the office network.",
+                confirmButtonColor: "#6366F1",
+            });
+            return;
+        }
+        const { isConfirmed } = await Swal.fire({
+            icon: "warning",
+            title: "Device Not Approved",
+            text: msg,
+            showCancelButton: true,
+            confirmButtonText: "Request Approval",
+            cancelButtonText: "Not now",
+            confirmButtonColor: "#6366F1",
+            cancelButtonColor: "#6b7280",
+        });
+        if (isConfirmed) await requestDeviceApprovalFlow(deviceUUID, productId);
+    };
+
     const doPunchIn = async (lat, lng, accuracy, deviceUUID = "", productId = "") => {
         try {
             // ── Get stored deviceToken from Electron ──────────────────────
             let deviceToken = null;
             if (window.hrmsAgent?.getDeviceToken) {
                 try {
-                    deviceToken = await window.hrmsAgent.getDeviceToken();
+                    deviceToken = await window.hrmsAgent.getDeviceToken(user?._id);
                 } catch (e) {
                     console.error("getDeviceToken Error", e);
                 }
@@ -685,7 +724,7 @@ const Attendance = () => {
 
             const returnedToken = punchRes?.data?.deviceToken;
             if (returnedToken && window.hrmsAgent?.setDeviceToken) {
-                window.hrmsAgent.setDeviceToken(returnedToken).catch(() => { });
+                window.hrmsAgent.setDeviceToken(returnedToken, user?._id).catch(() => { });
             }
 
             await Promise.all([fetchToday(), fetchMonthly(viewMonth, viewYear)]);
@@ -696,23 +735,11 @@ const Attendance = () => {
             if (mountedRef.current) {
                 if (code === "DEVICE_NOT_APPROVED") {
                     const respDevice = e.response?.data?.device || {};
-                    Swal.fire({
-                        icon: "warning",
-                        title: "Device Not Approved",
-                        text: msg,
-                        showCancelButton: true,
-                        confirmButtonText: "Request Approval",
-                        cancelButtonText: "Not now",
-                        confirmButtonColor: "#6366F1",
-                        cancelButtonColor: "#6b7280",
-                    }).then((result) => {
-                        if (result.isConfirmed) {
-                            requestDeviceApprovalFlow(
-                                respDevice.deviceUUID || deviceUUID,
-                                respDevice.productId || productId
-                            );
-                        }
-                    });
+                    showDeviceNotApproved(
+                        msg,
+                        respDevice.deviceUUID || deviceUUID,
+                        respDevice.productId || productId
+                    );
                 } else {
                     Swal.fire({ icon: "error", title: "Punch-In Failed", text: msg, confirmButtonColor: "#EF4444" });
                 }
@@ -742,7 +769,7 @@ const Attendance = () => {
         if (!navigator.onLine) { saveOfflinePunch("punch-out"); return; }
         try {
             setLoadingOut(true);
-            const deviceToken = await window.hrmsAgent?.getDeviceToken?.();
+            const deviceToken = await window.hrmsAgent?.getDeviceToken?.(user?._id);
             const location = isMobileBrowser ? await getGPS() : null;
             await API.post("/attendance/punch-out", {
                 ...(deviceToken ? { deviceToken } : {}),
@@ -756,12 +783,16 @@ const Attendance = () => {
             ]);
         } catch (e) {
             if (mountedRef.current) {
-                Swal.fire({
-                    icon: "error",
-                    title: "Punch-Out Failed",
-                    text: e.response?.data?.message || "Punch-out failed",
-                    confirmButtonColor: "#EF4444",
-                });
+                if (e.response?.data?.code === "DEVICE_NOT_APPROVED") {
+                    showDeviceNotApproved(e.response.data.message);
+                } else {
+                    Swal.fire({
+                        icon: "error",
+                        title: "Punch-Out Failed",
+                        text: e.response?.data?.message || "Punch-out failed",
+                        confirmButtonColor: "#EF4444",
+                    });
+                }
                 await fetchToday();
             }
         } finally {
@@ -962,6 +993,8 @@ const Attendance = () => {
     }`}
             </style>
             <DashboardLayout>
+                {/* Starts once a punch in is on record for today, so it can never hold up a punch */}
+                <FestivalCelebration ready={indiaDayKey(todayRec?.punchIn || NaN) === indiaDayKey()} />
                 <div className="att-root">
 
                     {/* HEADER */}
@@ -971,6 +1004,7 @@ const Attendance = () => {
                             <p>{MONTHS[todayMonth - 1]} {todayYear} · {now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" })}</p>
                         </div>
                         <div className="att-export-row">
+                            <RefreshButton onRefresh={refreshAttendance} />
                             <button onClick={exportExcel} className="btn-export btn-excel">
                                 <Icon d={icons.excel} size={14} /> Export Excel
                             </button>
@@ -1123,19 +1157,19 @@ const Attendance = () => {
                     <div className="stats-grid">
                         <div className="stat-box green">
                             <div className="stat-label"><Icon d={icons.percent} size={12} color="#9CA3AF" /> Attendance Rate</div>
-                            <div className="stat-value">{percentage}<span>%</span></div>
+                            <div className="stat-value">{monthlyLoading ? <SkeletonValue /> : <>{percentage}<span>%</span></>}</div>
                             <div className="stat-meta">{presentTotal} of {workingDaysFinal} working days</div>
                         </div>
                         <div className="stat-box orange">
                             <div className="stat-label"><Icon d={icons.cal} size={12} color="#9CA3AF" /> Total Present</div>
-                            <div className="stat-value">{presentTotal}<span>/{workingDaysFinal}</span></div>
+                            <div className="stat-value">{monthlyLoading ? <SkeletonValue /> : <>{presentTotal}<span>/{workingDaysFinal}</span></>}</div>
                             <div className="stat-meta">
                                 {fullOnlyCount} full · {halfOnlyCount} half · {lateOnlyCount} late
                             </div>
                         </div>
                         <div className="stat-box red">
                             <div className="stat-label"><Icon d={icons.clock} size={12} color="#9CA3AF" /> Late Arrivals</div>
-                            <div className="stat-value">{lateOnlyCount}<span>/{MONTHLY_LATE_QUOTA}</span></div>
+                            <div className="stat-value">{monthlyLoading ? <SkeletonValue /> : <>{lateOnlyCount}<span>/{MONTHLY_LATE_QUOTA}</span></>}</div>
                             <div className="stat-meta">
                                 {quotaExhausted
                                     ? "⚠️ Quota exhausted — 10:05 AM rule active"
@@ -1326,6 +1360,7 @@ const Attendance = () => {
 
                                 {Array.from({ length: daysInMonth }, (_, i) => {
                                     const day = i + 1;
+                                    if (monthlyLoading) return <div key={day} className="cal-cell skl" />;
                                     const currentDate = new Date(viewYear, viewMonth - 1, day);
                                     const rec = getRecord(day);
                                     const holiday = getHoliday(day);
@@ -1466,14 +1501,19 @@ const Attendance = () => {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {pastMonthly.length === 0 && (
+                                    {monthlyLoading && [1, 2, 3, 4, 5].map(row => (
+                                        <tr key={row}>
+                                            {[1, 2, 3, 4, 5, 6].map(cell => <td key={cell}><Skeleton width="70%" /></td>)}
+                                        </tr>
+                                    ))}
+                                    {!monthlyLoading && pastMonthly.length === 0 && (
                                         <tr>
                                             <td colSpan={6} style={{ textAlign: "center", color: "var(--text-3)", padding: "2.5rem" }}>
                                                 No records for {MONTHS[viewMonth - 1]} {viewYear}
                                             </td>
                                         </tr>
                                     )}
-                                    {[...pastMonthly].reverse().map(item => {
+                                    {!monthlyLoading && [...pastMonthly].reverse().map(item => {
                                         const d = new Date(item.date);
                                         // FIX #13: surface eightHourPassUsed visually in the history table
                                         const hasCompletedPunches = !!(item.punchIn && item.punchOut);

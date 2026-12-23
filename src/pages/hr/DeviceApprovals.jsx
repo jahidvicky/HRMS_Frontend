@@ -2,6 +2,8 @@ import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../../services/api";
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import RefreshButton from "../../components/common/RefreshButton";
+import { SkeletonValue, TableSkeleton } from "../../components/common/Skeleton";
 import {
     HiOutlineDeviceMobile,
     HiOutlineCheckCircle,
@@ -15,7 +17,6 @@ import {
     HiOutlineArrowLeft,
 } from "react-icons/hi";
 import { RiComputerLine } from "react-icons/ri";
-import StopwatchLoader from "../../components/common/StopwatchLoader";
 
 // ─────────────────────────────────────────────
 //  Config
@@ -438,18 +439,21 @@ const DeviceApprovals = () => {
                             Review and manage employee devices approved for punch-in
                         </p>
                     </div>
-                    <button className="da-back-btn" onClick={() => navigate("/hr/correction-requests")}>
-                        <HiOutlineArrowLeft size={17} />
-                        Back
-                    </button>
+                    <div className="page-actions">
+                        <RefreshButton onRefresh={fetchRequests} />
+                        <button className="da-back-btn" onClick={() => navigate("/hr/correction-requests")}>
+                            <HiOutlineArrowLeft size={17} />
+                            Back
+                        </button>
+                    </div>
                 </div>
 
                 {/* ── Stats ── */}
                 <div className="da-stats">
-                    <StatCard label="Pending" value={counts.pending} color="#F97316" Icon={HiOutlineClock} onClick={() => setTab("pending")} active={tab === "pending"} />
-                    <StatCard label="Approved" value={counts.approved} color="#22C55E" Icon={HiOutlineCheckCircle} onClick={() => setTab("approved")} active={tab === "approved"} />
-                    <StatCard label="Rejected" value={counts.rejected} color="#EF4444" Icon={HiOutlineXCircle} onClick={() => setTab("rejected")} active={tab === "rejected"} />
-                    <StatCard label="Total Requests" value={counts.all} color="#6366F1" Icon={HiOutlineDeviceMobile} onClick={() => setTab("all")} active={tab === "all"} />
+                    <StatCard label="Pending" value={loading ? <SkeletonValue /> : counts.pending} color="#F97316" Icon={HiOutlineClock} onClick={() => setTab("pending")} active={tab === "pending"} />
+                    <StatCard label="Approved" value={loading ? <SkeletonValue /> : counts.approved} color="#22C55E" Icon={HiOutlineCheckCircle} onClick={() => setTab("approved")} active={tab === "approved"} />
+                    <StatCard label="Rejected" value={loading ? <SkeletonValue /> : counts.rejected} color="#EF4444" Icon={HiOutlineXCircle} onClick={() => setTab("rejected")} active={tab === "rejected"} />
+                    <StatCard label="Total Requests" value={loading ? <SkeletonValue /> : counts.all} color="#6366F1" Icon={HiOutlineDeviceMobile} onClick={() => setTab("all")} active={tab === "all"} />
                 </div>
 
                 {/* ── Tabs ── */}
@@ -476,7 +480,7 @@ const DeviceApprovals = () => {
                     </div>
                 </div>
 
-                {loading && <StopwatchLoader />}
+                {loading && <TableSkeleton rows={6} columns={6} />}
 
                 {!loading && (
                     <div className="da-card">
