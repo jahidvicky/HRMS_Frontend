@@ -10,6 +10,7 @@ const ResetPassword = lazy(() => import("../pages/auth/ResetPassword"));
 
 // Common
 const HolidayCalendar = lazy(() => import("../components/common/HolidayCalendar"));
+const OfficeMap = lazy(() => import("../officeMap/OfficeMap"));
 
 // Employee pages
 const EmployeeDashboard = lazy(() => import("../pages/employee/Dashboard"));
@@ -164,6 +165,7 @@ const AppRoutes = () => (
         <Route path="/employee/daily-report" element={<Protected allowedRoles={["employee"]}><DailyReports /></Protected>} />
         <Route path="/employee/assets" element={<Protected allowedRoles={["employee"]}><MyAssets /></Protected>} />
         <Route path="/employee/policies" element={<Protected allowedRoles={["employee"]}><Policies /></Protected>} />
+        <Route path="/employee/office-map" element={<Protected allowedRoles={["employee"]}><OfficeMap /></Protected>} />
         <Route path="/sales-intelligence"
             element={<Protected allowedRoles={["employee"]}><SalesIntelligence /></Protected>} />
 
@@ -191,6 +193,7 @@ const AppRoutes = () => (
         <Route path="/tl/attendance-correction" element={<Protected allowedRoles={["tl"]}><AttendanceCorrectionRequest /></Protected>} />
         <Route path="/tl/assets" element={<Protected allowedRoles={["tl"]}><MyAssets /></Protected>} />
         <Route path="/tl/policies" element={<Protected allowedRoles={["tl"]}><Policies /></Protected>} />
+        <Route path="/tl/office-map" element={<Protected allowedRoles={["tl"]}><OfficeMap /></Protected>} />
 
         {/* Team management – reuse HR components (they already handle role-based filtering on backend) */}
         <Route path="/tl/team" element={<Protected allowedRoles={["tl"]}><Employees /></Protected>} />
@@ -241,6 +244,7 @@ const AppRoutes = () => (
         <Route path="/hr/upcoming-events" element={<Protected allowedRoles={["hr"]}><Celebrations /></Protected>} />
         <Route path="/hr/assets" element={<Protected allowedRoles={["hr"]}><AssetManagement /></Protected>} />
         <Route path="/hr/policies" element={<Protected allowedRoles={["hr"]}><PolicyManagement /></Protected>} />
+        <Route path="/hr/office-map" element={<Protected allowedRoles={["hr"]}><OfficeMap /></Protected>} />
         <Route path="/hr/activity-monitor" element={<Protected allowedRoles={["hr"]}><ActivityMonitor /></Protected>} />
         <Route path="/hr/desktop-versions" element={<Protected allowedRoles={["hr"]}><DesktopVersions /></Protected>} />
         <Route path="/hr/archived-employees" element={<Protected allowedRoles={["hr"]}><ArchivedEmployees /></Protected>} />
@@ -269,6 +273,7 @@ const AppRoutes = () => (
         <Route path="/manager-daily-report" element={<Protected allowedRoles={["manager"]}><ManagerDailyReport /></Protected>} />
         <Route path="/manager-assets" element={<Protected allowedRoles={["manager"]}><AssetManagement /></Protected>} />
         <Route path="/manager-policies" element={<Protected allowedRoles={["manager"]}><PolicyManagement /></Protected>} />
+        <Route path="/manager/office-map" element={<Protected allowedRoles={["manager"]}><OfficeMap /></Protected>} />
         <Route path="/manager-activity-monitor" element={<Protected allowedRoles={["manager"]}><ActivityMonitor /></Protected>} />
         <Route path="/manager/desktop-versions" element={<Protected allowedRoles={["manager"]}><DesktopVersions /></Protected>} />
         <Route path="/manager/archived-employees" element={<Protected allowedRoles={["manager"]}><ArchivedEmployees /></Protected>} />
@@ -299,6 +304,7 @@ const AppRoutes = () => (
         <Route path="/superadmin-daily-report" element={<Protected allowedRoles={["superadmin"]}><ManagerDailyReport /></Protected>} />
         <Route path="/superadmin-assets" element={<Protected allowedRoles={["superadmin"]}><AssetManagement /></Protected>} />
         <Route path="/superadmin-policies" element={<Protected allowedRoles={["superadmin"]}><PolicyManagement /></Protected>} />
+        <Route path="/superadmin/office-map" element={<Protected allowedRoles={["superadmin"]}><OfficeMap /></Protected>} />
         <Route path="/superadmin-activity-monitor" element={<Protected allowedRoles={["superadmin"]}><ActivityMonitor /></Protected>} />
         <Route path="/superadmin/desktop-versions" element={<Protected allowedRoles={["superadmin"]}><DesktopVersions /></Protected>} />
         <Route path="/superadmin/archived-employees" element={<Protected allowedRoles={["superadmin"]}><ArchivedEmployees /></Protected>} />

@@ -5,6 +5,7 @@ import { useNotificationDots } from "../common/NotificationDot";
 import { isOnProbation } from "../../utils/probation";
 import {
     MdDashboard,
+    MdOutlineMap,
     MdAccessTime,
     MdEventNote,
     MdEditCalendar,
@@ -237,6 +238,7 @@ const SIDEBAR_STYLES = `
 /* ─── Icon map ─── */
 const ICON_MAP = {
     dashboard: MdDashboard,
+    officeMap: MdOutlineMap,
     attendance: MdAccessTime,
     holiday: FaCalendarAlt,
     leave: FaUserMinus,
@@ -465,6 +467,7 @@ const Sidebar = ({ isOpen, onClose, collapsed }) => {
                         <NavItem to="/employee/announcements" label="Announcements" iconKey="announcements" onClick={onClose} collapsed={collapsed} />
                         <NavItem to="/employee/assets" label="Assets" iconKey="assets" onClick={onClose} collapsed={collapsed} />
                         <NavItem to="/employee/policies" label="Policies" iconKey="policies" onClick={onClose} collapsed={collapsed} />
+                        <NavItem to="/employee/office-map" label="Office Map" iconKey="officeMap" onClick={onClose} collapsed={collapsed} />
                         {isSalesOther && (
                             <NavItem to="/employee/sales-reports" label="Lead Data" iconKey="salesReport" onClick={onClose} collapsed={collapsed} />
                         )}
@@ -498,6 +501,7 @@ const Sidebar = ({ isOpen, onClose, collapsed }) => {
                             {isSalesTL && (
                                 <NavItem to="/tl/sales-reports" label="Lead Data" iconKey="salesReport" onClick={onClose} collapsed={collapsed} />)}
                             <NavItem to="/tl/policies" label="Policies" iconKey="policies" onClick={onClose} collapsed={collapsed} />
+                            <NavItem to="/tl/office-map" label="Office Map" iconKey="officeMap" onClick={onClose} collapsed={collapsed} />
                         </div>
                         <div className="sidebar-section">
                             <div className="sidebar-section-label" style={{ color: "var(--text-3)" }}>Team</div>
@@ -526,6 +530,7 @@ const Sidebar = ({ isOpen, onClose, collapsed }) => {
                             <NavItem to="/hr/activity-monitor" label="Activity Monitor" iconKey="scanLogs" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/hr/desktop-versions" label="Desktop App Versions" iconKey="desktopVersions" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/hr/policies" label="Policy Management" iconKey="policies" onClick={onClose} collapsed={collapsed} />
+                            <NavItem to="/hr/office-map" label="Office Map" iconKey="officeMap" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/hr/profile" label="Profile" iconKey="profile" onClick={onClose} collapsed={collapsed} />
                         </div>
                         <div className="sidebar-section">
@@ -562,6 +567,7 @@ const Sidebar = ({ isOpen, onClose, collapsed }) => {
                             <NavItem to="/manager-activity-monitor" label="Activity Monitor" iconKey="scanLogs" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/manager/desktop-versions" label="Desktop App Versions" iconKey="desktopVersions" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/manager-policies" label="Policy Management" iconKey="policies" onClick={onClose} collapsed={collapsed} />
+                            <NavItem to="/manager/office-map" label="Office Map" iconKey="officeMap" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/manager/profile" label="Profile" iconKey="profile" onClick={onClose} collapsed={collapsed} />
                         </div>
                         <div className="sidebar-section">
@@ -599,6 +605,7 @@ const Sidebar = ({ isOpen, onClose, collapsed }) => {
                             <NavItem to="/superadmin-activity-monitor" label="Activity Monitor" iconKey="scanLogs" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/superadmin/desktop-versions" label="Desktop App Versions" iconKey="desktopVersions" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/superadmin-policies" label="Policy Management" iconKey="policies" onClick={onClose} collapsed={collapsed} />
+                            <NavItem to="/superadmin/office-map" label="Office Map" iconKey="officeMap" onClick={onClose} collapsed={collapsed} />
                             <NavItem to="/superadmin/profile" label="Profile" iconKey="profile" onClick={onClose} collapsed={collapsed} />
                         </div>
                         <div className="sidebar-section">
