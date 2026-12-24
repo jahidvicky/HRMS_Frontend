@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import { angleOf, deskById } from './layout.js';
 import { buildGlass, buildPerson, buildTray } from './people.js';
+import { safeStorage } from '../../utils/safeStorage';
 
 // Small everyday scenes: people take a break outside or on the sofa, and the office boy brings water.
 // It is only animation. Nothing here comes from attendance or any other record.
 
 const SPEED = 1.15;
-const AWAY = 2;                                   // people on a break at the same time
 const DOOR = { x: 0, z: 11.4 };
-const OUTSIDE = [{ x: -2.05, z: 10.85 }, { x: -2.05, z: 12 }];
+const OUTSIDE = { x: -1.15, z: 8.2 };             // behind the wall, out of sight from inside
+const OUTING_GAP = 10 * 60 * 1000;                // from one person's return to the next one leaving
+const OUTING_KEY = 'office-map-last-outing';      // kept, so that reopening the page does not start another
 const SOFA = [{ x: 0.6, z: 14.37 }, { x: 0.6, z: 15.23 }];
 const COOLER = { x: 1.1, z: 17.3 };               // where the office boy waits
 const GLASSES = 3;
@@ -78,7 +80,8 @@ export class OfficeLife {
     this.map = map;
     this.breaks = new Map();     // desk id -> { walker, stage, ... }
     this.served = [];            // glasses standing on desks
-    this.nextBreak = 6;
+    this.nextRest = 20;
+    this.nextOuting = 6;
     this.nextRound = 14;
 
     this.boy = new Walker({ name: 'office boy', gender: 'male', shirt: '#6d86a0' }, { carrying: true });
@@ -90,13 +93,15 @@ export class OfficeLife {
     map.scene.add(this.boy.group);
   }
 
-  walkers() { return [this.boy, ...[...this.breaks.values()].map(b => b.walker)]; }
-  targets() { return [...this.breaks.values()].map(b => b.hit); }
+  // Someone outside is neither shown nor pointed out.
+  inside() { return [...this.breaks.values()].filter(b => b.stage !== 'outside'); }
+  walkers() { return [this.boy, ...this.inside().map(b => b.walker)]; }
+  targets() { return this.inside().map(b => b.hit); }
 
-  // Where someone on a break is, or null when they sit at their desk.
+  // Where someone on a break is, or null when they sit at their desk or are outside.
   whereIs(id) {
     const b = this.breaks.get(id);
-    return b ? { x: b.walker.x, z: b.walker.z, height: b.stage === 'sofa' ? 1.62 : 1.86 } : null;
+    return b && b.stage !== 'outside' ? { x: b.walker.x, z: b.walker.z, height: b.stage === 'sofa' ? 1.62 : 1.86 } : null;
   }
 
   /* ---------- breaks ---------- */
@@ -104,9 +109,10 @@ export class OfficeLife {
   startBreak(id, kind) {
     const { map } = this, seat = map.seats.get(id);
     if (!seat?.model || this.breaks.has(id)) return false;
-    const taken = [...this.breaks.values()].filter(b => b.kind === kind).map(b => b.spot);
-    const spot = (kind === 'sofa' ? SOFA : OUTSIDE).find(s => !taken.includes(s));
+    const taken = [...this.breaks.values()].map(b => b.spot);
+    const spot = (kind === 'sofa' ? SOFA : [OUTSIDE]).find(s => !taken.includes(s));
     if (!spot) return false;
+    if (kind === 'outside') safeStorage.setItem(OUTING_KEY, String(Date.now()));
 
     const walker = seat.walker ||= new Walker(seat.person), d = deskById(id);
     walker.put(d.x, d.z, seat.group.rotation.y);
@@ -119,19 +125,19 @@ export class OfficeLife {
     map.scene.add(walker.group);
     seat.model.root.visible = false;
     map.renderer.shadowMap.needsUpdate = true;
-    this.breaks.set(id, { id, seat, walker, hit, kind, spot, stage: 'going', wait: between(14, 26) });
+    this.breaks.set(id, { id, seat, walker, hit, kind, spot, stage: 'going', wait: kind === 'sofa' ? between(14, 26) : between(40, 90) });
     return true;
   }
 
   wayTo(from, kind, spot) {
     if (kind === 'sofa') return [...this.map.route(from, { x: 1.3, z: spot.z }), { x: 1.15, z: spot.z }];
-    return [...this.map.route(from, { x: 0.5, z: DOOR.z }), { x: 0.4, z: DOOR.z }, { x: -1.1, z: DOOR.z }, spot];
+    return [...this.map.route(from, { x: 0.5, z: DOOR.z }), { x: 0.4, z: DOOR.z }, { x: -1.15, z: DOOR.z }, spot];
   }
 
   // The same way in the other direction.
   wayBack({ kind, id }) {
     const d = deskById(id);
-    const start = kind === 'sofa' ? [{ x: 1.15, z: this.breaks.get(id).spot.z }] : [{ x: -1.1, z: DOOR.z }, { x: 0.4, z: DOOR.z }];
+    const start = kind === 'sofa' ? [{ x: 1.15, z: this.breaks.get(id).spot.z }] : [{ x: -1.15, z: DOOR.z }, { x: 0.4, z: DOOR.z }];
     return [...start, ...this.map.route(start.at(-1), d), { x: d.x, z: d.z }];
   }
 
@@ -167,7 +173,8 @@ export class OfficeLife {
     b.walker.group.remove(b.hit);
     b.hit.geometry.dispose();
     b.hit.material.dispose();
-    b.walker.model.root.visible = true;
+    b.walker.model.root.visible = b.walker.group.visible = true;
+    if (b.kind === 'outside') safeStorage.setItem(OUTING_KEY, String(Date.now()));
     this.map.scene.remove(b.walker.group);
     this.breaks.delete(id);
     this.map.renderer.shadowMap.needsUpdate = true;
@@ -186,12 +193,11 @@ export class OfficeLife {
     if (b.stage === 'going') {
       if (!walker.walk(dt, visitor)) return;
       if (b.kind === 'sofa') this.sitOnSofa(b);
-      else b.stage = 'outside';
+      else { b.stage = 'outside'; walker.group.visible = false; }
     } else if (b.stage === 'back') {
       if (walker.walk(dt, visitor)) this.endBreak(b.id);
     } else {
-      if (b.stage === 'outside') { walker.walk(dt, visitor); walker.turn(-Math.PI / 2, dt); }
-      else {
+      if (b.stage === 'sofa') {
         const { head } = b.seat.model;
         walker.time += dt;
         head.rotation.y = Math.sin(walker.time * 0.6) * 0.5;
@@ -199,6 +205,7 @@ export class OfficeLife {
       }
       if ((b.wait -= dt) > 0) return;
       if (b.stage === 'sofa') this.leaveSofa(b);
+      walker.group.visible = true;
       walker.points = this.wayBack(b);
       b.stage = 'back';
     }
@@ -266,11 +273,17 @@ export class OfficeLife {
       return;
     }
     const visitor = map.mode === 'walk' ? map.me : null;
-    if ((this.nextBreak -= dt) <= 0) {
-      this.nextBreak = between(9, 18);
-      // The person whose card is open stays where they are.
-      const free = this.seated().filter(id => id !== map.selected);
-      if (this.breaks.size < AWAY && free.length) this.startBreak(any(free), any(['outside', 'outside', 'sofa']));
+    // The person whose card is open stays where they are.
+    const free = () => this.seated().filter(id => id !== map.selected);
+    if ((this.nextRest -= dt) <= 0) {
+      this.nextRest = between(30, 60);
+      this.startBreak(any(free()), 'sofa');
+    }
+    if ((this.nextOuting -= dt) <= 0) {
+      this.nextOuting = 5;
+      const out = [...this.breaks.values()].some(b => b.kind === 'outside');
+      const last = Number(safeStorage.getItem(OUTING_KEY)) || 0;
+      if (!out && Date.now() - last >= OUTING_GAP) this.startBreak(any(free()), 'outside');
     }
     if (!this.stops && (this.nextRound -= dt) <= 0) this.startRound();
     for (const b of [...this.breaks.values()]) this.stepBreak(b, dt, visitor);
