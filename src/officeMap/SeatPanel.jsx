@@ -29,7 +29,7 @@ const PeopleList = ({ people, canEdit, onChoose }) => {
     );
 };
 
-const PersonCard = ({ seat, canEdit, onWalk, onEdit, onRemove }) => (
+const PersonCard = ({ seat, canEdit, atDesk, onWalk, onEdit, onRemove }) => (
     <>
         <p className="om-role">{seat.designation}</p>
         <dl>
@@ -37,14 +37,18 @@ const PersonCard = ({ seat, canEdit, onWalk, onEdit, onRemove }) => (
             <dt>Room</dt><dd>{roomOf(deskById(seat.desk).room).name}</dd>
         </dl>
         <div className="om-actions">
-            {onWalk && <button type="button" className="btn btn-primary" onClick={() => onWalk(seat.desk)}>Walk to desk</button>}
+            {onWalk && (
+                <button type="button" className="btn btn-primary" disabled={atDesk} onClick={() => onWalk(seat.desk)}>
+                    {atDesk ? "You are at this desk" : "Walk to desk"}
+                </button>
+            )}
             {canEdit && <button type="button" className="btn btn-ghost" onClick={() => onEdit(seat)}>Edit or move</button>}
             {canEdit && <button type="button" className="btn btn-ghost om-remove" onClick={() => onRemove(seat)}>Remove</button>}
         </div>
     </>
 );
 
-const SeatPanel = ({ panel, people, loading, canEdit, onClose, onChoose, onWalk, onEdit, onRemove, onSave }) => {
+const SeatPanel = ({ panel, people, loading, canEdit, atDesk, onClose, onChoose, onWalk, onEdit, onRemove, onSave, onDraft }) => {
     const box = useRef(null);
     const seat = panel.view === "person" ? people[panel.desk] : null;
 
@@ -72,9 +76,9 @@ const SeatPanel = ({ panel, people, loading, canEdit, onClose, onChoose, onWalk,
                 </button>
             </div>
             {panel.view === "people" && (loading ? <ListSkeleton rows={6} /> : <PeopleList people={people} canEdit={canEdit} onChoose={onChoose} />)}
-            {seat && <PersonCard seat={seat} canEdit={canEdit} onWalk={onWalk} onEdit={onEdit} onRemove={onRemove} />}
+            {seat && <PersonCard seat={seat} canEdit={canEdit} atDesk={atDesk === seat.desk} onWalk={onWalk} onEdit={onEdit} onRemove={onRemove} />}
             {panel.view === "form" && canEdit && (
-                <SeatForm key={`${panel.seat?._id}-${panel.desk}`} seat={panel.seat} desk={panel.desk} people={people} onSave={onSave} />
+                <SeatForm key={`${panel.seat?._id}-${panel.desk}`} seat={panel.seat} desk={panel.desk} people={people} onSave={onSave} onDraft={onDraft} />
             )}
         </aside>
     );

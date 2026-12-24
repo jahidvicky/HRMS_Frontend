@@ -57,5 +57,9 @@ export const unusedDesks = [
   ...row('E', 'meeting', 'E', 'light', alongMeeting.map(z => [8.03, z])),
 ];
 
+const FACING = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+export const dir = d => FACING[d.face];
+export const angleOf = d => Math.atan2(...dir(d));
+
 export const roomOf = id => rooms.find(r => r.id === id);
 export const deskById = id => desks.find(d => d.id === id);

@@ -23,8 +23,16 @@ const OfficeMap = () => {
     const [scene, setScene] = useState(null);
     // null, { view: "people" }, { view: "person", desk } or { view: "form", desk, seat }
     const [panel, setPanel] = useState(null);
+    // The person in the open form as they would look once saved. Shown in 3D only.
+    const [draft, setDraft] = useState(null);
+    const [atDesk, setAtDesk] = useState(null);
 
     const people = useMemo(() => Object.fromEntries((seats || []).map((seat) => [seat.desk, seat])), [seats]);
+    const shownPeople = useMemo(() => {
+        if (!draft) return people;
+        const others = Object.entries(people).filter(([, seat]) => seat._id !== draft._id);
+        return { ...Object.fromEntries(others), [draft.desk]: draft };
+    }, [people, draft]);
 
     const load = useCallback(() => API.get("/office-map")
         .then(({ data }) => { setSeats(data.seats); setFailure(""); })
@@ -32,21 +40,27 @@ const OfficeMap = () => {
 
     useEffect(() => { load(); }, [load]);
 
-    const showPerson = (desk) => {
+    // Opens the card. The visitor walks over only when they ask for it, or searched for the person.
+    const showPerson = (desk, walk = false) => {
         setPanel({ view: "person", desk });
-        if (scene?.mode === "walk") scene.goToDesk(desk);
-        else scene?.select(desk);
+        setDraft(null);
+        if (walk && scene) scene.goToDesk(desk);
+        else scene?.face(desk);
     };
 
     const openForm = (desk = "", seat = null) => {
+        setDraft(null);
         setPanel({ view: "form", desk, seat });
         scene?.select(desk || null);
     };
 
     const closePanel = () => {
         setPanel(null);
+        setDraft(null);
         scene?.select(null);
     };
+
+    const openPeople = () => { closePanel(); setPanel({ view: "people" }); };
 
     const chooseDesk = (desk) => {
         if (people[desk]) showPerson(desk);
@@ -95,11 +109,14 @@ const OfficeMap = () => {
         <DashboardLayout>
             <div className="om-page">
                 <div className="page-header-row om-header">
-                    <p>Walk through the office and see who sits where.</p>
+                    <p>
+                        Walk through the office and see who sits where.
+                        <small>People walking around are only animation. It does not show attendance or breaks.</small>
+                    </p>
                     <div className="page-actions">
                         <RefreshButton onRefresh={load} />
                         <button type="button" className="btn btn-ghost" aria-pressed={panel?.view === "people"}
-                            onClick={() => (panel?.view === "people" ? closePanel() : setPanel({ view: "people" }))}>
+                            onClick={() => (panel?.view === "people" ? closePanel() : openPeople())}>
                             People
                         </button>
                         {canEdit && (
@@ -114,12 +131,14 @@ const OfficeMap = () => {
 
                 <OfficeScene
                     people={people}
+                    shownPeople={shownPeople}
                     scene={scene}
                     onReady={setScene}
                     onDesk={chooseDesk}
                     onFloor={() => { if (panel?.view === "person") closePanel(); }}
                     onRoom={closePanel}
-                    onFind={showPerson}
+                    onFind={(desk) => showPerson(desk, true)}
+                    onAtDesk={setAtDesk}
                 >
                     {panel && (
                         <SeatPanel
@@ -129,10 +148,12 @@ const OfficeMap = () => {
                             canEdit={canEdit && !!seats}
                             onClose={closePanel}
                             onChoose={chooseDesk}
-                            onWalk={scene ? (desk) => { scene.setMode("walk"); scene.goToDesk(desk); } : null}
+                            atDesk={atDesk}
+                            onWalk={scene ? (desk) => scene.goToDesk(desk) : null}
                             onEdit={(seat) => openForm(seat.desk, seat)}
                             onRemove={removeSeat}
                             onSave={saveSeat}
+                            onDraft={setDraft}
                         />
                     )}
                 </OfficeScene>

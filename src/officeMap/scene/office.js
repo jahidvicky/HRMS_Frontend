@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { Batch, canvasTexture } from './geometry.js';
 import { buildChair, buildPerson } from './people.js';
-import { WALL_HEIGHT, SIZE, rooms, walls, desks, unusedDesks, deskById } from './layout.js';
+import { OfficeLife } from './life.js';
+import { AutoDoor } from './door.js';
+import { WALL_HEIGHT, SIZE, rooms, walls, desks, unusedDesks, deskById, dir, angleOf } from './layout.js';
 
-const FACING = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
 const CUT = 1.1;            // walls are cut at this height in the top view
 const EYE = 1.52;
 const BODY = 0.2;           // how close the visitor can get to things
@@ -11,8 +12,6 @@ const CELL = 0.2;           // path-finding grid
 const WHITE = '#f7f5f0', DARK = '#3b2620', ORANGE = '#f0731f', WOOD = '#8a5232', PALE = '#e6c99a';
 const FONT = '"Baloo 2", "Trebuchet MS", sans-serif';
 
-const dir = d => FACING[d.face];
-const angleOf = d => Math.atan2(...dir(d));
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 
@@ -55,6 +54,7 @@ export class OfficeMap extends EventTarget {
     this.buildDesks();
     this.buildTopView();
     this.buildGrid();
+    this.life = new OfficeLife(this);
     this.setPeople({});
     this.setMode('walk');
     this.listen();
@@ -206,17 +206,8 @@ export class OfficeMap extends EventTarget {
           piece(glass, a, b, CUT, top, '#4d5b60', 0.02);
           this.block(x0 - T / 2, z0 + a, x0 + T / 2, z0 + b);
         } else if (o.kind === 'entrance') {
-          piece(glass, a, b, 0.02, CUT, '#7fb7b0', 0.025);
-          piece(high, o.at - 0.025, o.at + 0.025, CUT, top, DARK, 0.05);
-          piece(low, o.at - 0.025, o.at + 0.025, 0, CUT, DARK, 0.05);
-          if (flat) this.block(x0 + a, z0 - T / 2, x0 + b, z0 + T / 2); else this.block(x0 - T / 2, z0 + a, x0 + T / 2, z0 + b);
-          const pane = new Batch();
-          piece(pane, a, b, CUT, top, '#7fb7b0', 0.025);
-          this.put(pane, this.inside, { transparent: true, opacity: 0.45, shadow: false });
-          for (const s of [-0.09, 0.09]) {
-            const [hx, hz] = flat ? [x0 + o.at + s, z0 - 0.06] : [x0 + 0.06, z0 + o.at + s];
-            high.limb(0.014, [hx, 1.1, hz], [hx, 1.35, hz], '#c9ccd2');
-          }
+          this.door = new AutoDoor(this.scene, { x: x0, from: z0 + a, to: z0 + b, top, cut: CUT, frame: DARK });
+          this.block(x0 - T / 2, z0 + a, x0 + T / 2, z0 + b);
         } else if (o.kind !== 'gap') {
           // The door stands open, folded back against the wall.
           const isGlass = o.kind === 'glassdoor', hinge = isGlass || flat || o.hinge === 'end' ? b - 0.05 : a + 0.05, L = o.width - 0.06;
@@ -260,7 +251,7 @@ export class OfficeMap extends EventTarget {
       for (let i = 0; i < 3; i++) up.ball(0.11, '#c3ccd1', Math.sin(i * 2.09) * 0.12, 0.02 + Math.cos(i * 2.09) * 0.12, 0.27, { sz: 0.08, sx: 0.8, parent: m });
       up.ball(0.045, '#5f656b', 0, 0.02, 0.32, { parent: m });
     };
-    fan(9.1, 12.8, -Math.PI / 2); fan(3.97, -1.95, -Math.PI / 2); fan(4.03, 3.08, Math.PI / 2); fan(1.5, 18.87, Math.PI);
+    fan(9.1, 12.8, -Math.PI / 2); fan(3.97, -1.95, -Math.PI / 2); fan(4.03, 3.08, Math.PI / 2); fan(0.03, 17.1, Math.PI / 2);
 
     // Work area: row A along the panelled south wall, rows B and C on both sides of a partition near the meeting room.
     const mid = 6.4, wallZ = SIZE.z - 0.03, midZ = 14.6;
@@ -290,7 +281,7 @@ export class OfficeMap extends EventTarget {
     b.add(new THREE.TorusGeometry(0.172, 0.014, 8, 28), '#6fd0e8', cx + 0.02, 0.3, cz - 0.42, { rx: Math.PI / 2 });
     this.block(0, cz - 0.62, cx + 0.22, SIZE.z);
     // Low partition that screens the corner: white panel with a dark wooden edge.
-    // It stands on the fan wall, so the corner is open towards the sofa.
+    // The corner is open towards the sofa.
     const px = 1.5, pl = 1.35, ph = 1.12, pz = SIZE.z - pl / 2;
     b.box(0.09, ph, pl, WHITE, px, ph / 2, pz, { r: 0 });
     b.box(0.15, 0.06, pl + 0.04, DARK, px, ph + 0.02, pz - 0.02);
@@ -306,18 +297,7 @@ export class OfficeMap extends EventTarget {
     up.box(0.2, 0.04, 0.09, '#f1f1ee', 0.54, 1.875, 18.62, { r: 0.01 }); up.box(0.06, 0.06, 0.05, '#23252a', 0.55, 1.92, 18.62, { r: 0.01 });
     up.box(0.03, 0.19, 0.13, '#ffffff', 0.05, 2.2, 18.05, { r: 0.012 }); up.box(0.02, 0.03, 0.02, '#35b06a', 0.05, 2.31, 18.08, { r: 0.004 });
     b.box(0.17, 0.1, 0.02, '#ffffff', 1.02, 1.0, 18.865, { r: 0.006 });
-    const cable = (batch, color, r, ...points) => batch.add(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), points.length * 8, r, 6), color);
-    const black = '#1d1e22', white = '#f4f4f0', yellow = '#e9c62f';
-    for (let i = 0; i < 4; i++) cable(up, black, 0.009, [0.045, 2.06 + i * 0.02, 14.5], [0.05, 2.02 + i * 0.022, 16.5], [0.045, 2.04 + i * 0.02, 17.9], [0.06, 1.98 + i * 0.018, 18.6], [0.2, 1.93 + i * 0.01, 18.82]);
-    for (let i = 0; i < 3; i++) cable(up, black, 0.009, [0.05 + i * 0.022, 2.8, 18.84], [0.06 + i * 0.02, 2.4, 18.85], [0.07 + i * 0.03, 2.05, 18.84]);
-    cable(up, black, 0.01, [0.05, 2.79, 17.7], [0.05, 2.1, 17.85], [0.05, 1.62, 18.1], [0.12, 1.42, 18.6], [0.45, 1.38, 18.84], [0.75, 1.5, 18.85]);
-    cable(up, white, 0.007, [0.12, 1.84, 18.6], [0.09, 1.6, 18.7], [0.2, 1.42, 18.84], [0.4, 1.56, 18.84], [0.5, 1.84, 18.7]);
-    cable(up, white, 0.008, [0.6, 1.84, 18.7], [0.72, 1.55, 18.84], [1.0, 1.4, 18.85], [1.3, 1.6, 18.85], [1.42, 2.0, 18.84]);
-    cable(up, yellow, 0.006, [0.08, 2.32, 18.08], [0.1, 2.2, 18.4], [0.18, 2.05, 18.65]);
-    cable(up, yellow, 0.006, [0.42, 1.84, 18.65], [0.5, 1.6, 18.82], [0.68, 1.36, 18.85], [0.76, 1.5, 18.85]);
     up.box(0.08, 0.11, 0.02, '#ffffff', 0.76, 1.54, 18.86, { r: 0.006 });
-    cable(b, black, 0.01, [1.02, 0.99, 18.84], [1.06, 0.7, 18.82], [0.98, 0.3, 18.8], [0.8, 0.12, 18.72]);
 
     // Reception: striped counter and sofa.
     const top = 1.06, rz = 5.95, rx = 1.18; // the counter touches the west wall
@@ -550,6 +530,7 @@ export class OfficeMap extends EventTarget {
       const person = people[id] || null;
       const key = person && JSON.stringify([person.name, person.gender, person.designation]);
       if (!redraw && seat.key === key && seat.near) continue;
+      this.life.forget(id);
       for (const s of [seat.near, seat.far]) if (s) { this.scene.remove(s); s.material.map.dispose(); s.material.dispose(); }
       if (seat.model) {
         seat.group.remove(seat.model.root);
@@ -559,8 +540,11 @@ export class OfficeMap extends EventTarget {
       seat.key = key;
       seat.person = person;
       if (person) {
-        seat.model = buildPerson(person);
-        seat.group.add(seat.model.root);
+        // Someone who prefers not to say has only a chair, with the name still on the desk.
+        if (person.gender !== 'neutral') {
+          seat.model = buildPerson(person);
+          seat.group.add(seat.model.root);
+        }
         seat.near = this.label(person, id);
         seat.far = this.numberLabel(id);
       } else {
@@ -663,9 +647,22 @@ export class OfficeMap extends EventTarget {
     return spots.find(p => this.canStand(p.x, p.z)) || spots[2];
   }
 
+  isAtDesk(id) {
+    const p = this.viewpoint(id);
+    return this.mode === 'walk' && Math.hypot(p.x - this.me.x, p.z - this.me.z) < 0.35;
+  }
+
+  // Turns towards a person without walking there.
+  face(id) {
+    const d = deskById(id), p = this.life.whereIs(id) || d;
+    this.selected = id;
+    if (this.mode === 'walk') this.path = { points: [], look: { x: p.x, y: 1.2, z: p.z } };
+  }
+
   goToDesk(id) {
     const d = deskById(id);
     this.selected = id;
+    this.life.callBack(id);
     this.walkTo(this.viewpoint(id), { x: d.x, y: 1.2, z: d.z });
   }
 
@@ -765,7 +762,7 @@ export class OfficeMap extends EventTarget {
     const r = this.canvas.getBoundingClientRect(), ray = this.ray ||= new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), this.camera);
     const solid = this.mode === 'walk' ? [this.lowWalls, this.highWalls] : [this.lowWalls];
-    const seat = ray.intersectObjects([...this.seats.values()].map(s => s.hit), false)[0];
+    const seat = ray.intersectObjects([...[...this.seats.values()].map(s => s.hit), ...this.life.targets()], false)[0];
     const floor = ray.intersectObject(this.floor)[0];
     const nearest = Math.min(seat?.distance ?? Infinity, floor?.distance ?? Infinity);
     if (nearest === Infinity) return null;
@@ -829,7 +826,12 @@ export class OfficeMap extends EventTarget {
     this.time = (this.time || 0) + dt;
     // Walking moves people under a mouse that stands still.
     if (this.mouse && (this.hoverWait = (this.hoverWait || 0) + dt) > 0.15) { this.hoverWait = 0; this.hover(); }
+    this.life.step(dt);
+    this.door.step(dt, [...(this.mode === 'walk' ? [m] : []), ...this.life.walkers()], this.mode === 'top', this.calm.matches);
     for (const seat of this.seats.values()) this.animate(seat, dt);
+    // Tells the page when the visitor reaches the chosen desk or leaves it.
+    const at = this.selected && this.isAtDesk(this.selected) ? this.selected : null;
+    if (at !== this.at) { this.at = at; this.dispatchEvent(new CustomEvent('at', { detail: at })); }
   }
 
   follow(dt) {
@@ -852,20 +854,23 @@ export class OfficeMap extends EventTarget {
   }
 
   animate(seat, dt) {
-    const { desk: d, near, far, model } = seat, top = this.mode === 'top', chosen = this.selected === d.id;
+    const { desk: d, near, far, model, person } = seat, top = this.mode === 'top', chosen = this.selected === d.id;
     const cx = this.camera.position.x - d.x, cz = this.camera.position.z - d.z, gap = Math.hypot(cx, cz);
+    const away = this.life.whereIs(d.id);
     // The name shows only for the person under the mouse, or the one that was tapped or searched for.
-    const full = !!model && (chosen || this.hovered === d.id);
-    near.visible = full || (!model && !top && gap < 3.2);
-    far.visible = !full && (top || (gap >= (model ? 0 : 3.2) && gap < 7));
-    const wide = !full ? (top ? 0.75 : 0.3) : top ? 2.3 : Math.min(2.2, 0.42 + gap * 0.17);
+    const full = !!person && (chosen || this.hovered === d.id);
+    near.visible = full || (!person && !top && gap < 3.2);
+    far.visible = !full && (top || (gap >= (person ? 0 : 3.2) && gap < 7));
+    const wide = !full ? (top ? 0.75 : 0.3) : top ? 2.3 : Math.min(2.2, 0.42 + (away ? Math.hypot(this.camera.position.x - away.x, this.camera.position.z - away.z) : gap) * 0.17);
     for (const s of [near, far]) {
       s.scale.set(wide, wide * s.userData.ratio, 1);
-      s.position.set(d.x, model ? (top ? 1.75 : 1.58 + wide * s.userData.ratio / 2) : 1.35, d.z);
+      // The name goes with a person who is walking about. The desk number stays at the desk.
+      const p = s === near && away ? away : d, head = p === away ? away.height : 1.58;
+      s.position.set(p.x, person ? (top ? head + 0.17 : head + wide * s.userData.ratio / 2) : 1.35, p.z);
       s.material.depthTest = !top && !full;
       s.renderOrder = full ? 8 : top ? 4 : 1;
     }
-    if (!model) return;
+    if (!model || away) return;
 
     const greet = !top && ((chosen && gap < 3.6) || gap < 1.5);
     const base = angleOf(d), toMe = wrap(Math.atan2(cx, cz) - base);

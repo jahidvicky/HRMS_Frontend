@@ -22,13 +22,14 @@ const fontsReady = () => Promise.race([
     new Promise((resolve) => setTimeout(resolve, 2500)),
 ]);
 
-const OfficeScene = ({ people, scene, onReady, onDesk, onFloor, onRoom, onFind, children }) => {
+const OfficeScene = ({ people, shownPeople, scene, onReady, onDesk, onFloor, onRoom, onFind, onAtDesk, children }) => {
     const holder = useRef(null);
     const [mode, setMode] = useState("walk");
     const [unsupported, setUnsupported] = useState(false);
     const [hint, setHint] = useState(true);
 
     const deskChosen = useEffectEvent((desk) => onDesk(desk));
+    const deskReached = useEffectEvent((desk) => onAtDesk(desk));
     const floorChosen = useEffectEvent(() => { setHint(false); onFloor(); });
 
     useEffect(() => {
@@ -45,6 +46,7 @@ const OfficeScene = ({ people, scene, onReady, onDesk, onFloor, onRoom, onFind, 
             }
             office.addEventListener("mode", (event) => { setMode(event.detail); setHint(true); });
             office.addEventListener("desk", (event) => deskChosen(event.detail));
+            office.addEventListener("at", (event) => deskReached(event.detail));
             office.addEventListener("floor", () => floorChosen());
             onReady(office);
         });
@@ -55,7 +57,7 @@ const OfficeScene = ({ people, scene, onReady, onDesk, onFloor, onRoom, onFind, 
         };
     }, [onReady]);
 
-    useEffect(() => { scene?.setPeople(people); }, [scene, people]);
+    useEffect(() => { scene?.setPeople(shownPeople); }, [scene, shownPeople]);
 
     useEffect(() => {
         if (!scene || !hint) return undefined;
